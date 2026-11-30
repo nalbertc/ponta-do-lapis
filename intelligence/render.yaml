@@ -1,0 +1,14 @@
+# render.yaml
+services:
+  - type: web
+    name: microservico-financeiro
+    env: python
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        value: postgresql://neondb_owner:npg_QXmSB0wRr3Lu@ep-snowy-silence-ad4uh0pr-pooler.c-2.us-east-1.aws.neon.tech/neondb?sslmode=require
+      - key: PYTHON_VERSION
+        value: 3.11.0

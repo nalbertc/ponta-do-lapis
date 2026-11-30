@@ -1,0 +1,23 @@
+.login {
+  @apply flex px-12 gap-6 items-center;
+}
+.bannerLogin {
+  /* background-image: url("../assets/banner.png"); */
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: bottom;
+}
+
+.formLogin {
+  @apply max-w-[400px] min-w-[340px];
+}
+
+.formCad {
+  @apply max-w-[500px] min-w-[440px];
+}
+
+@media screen and (max-width: 768px) {
+  .formCad {
+    @apply w-full max-w-full min-w-full;
+  }
+}

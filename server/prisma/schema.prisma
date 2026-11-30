@@ -1,0 +1,300 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // eslint-disable-next-line
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id         String    @id @default(uuid())
+  nome       String
+  email      String    @unique
+  senha      String
+  sexo       Sexo?
+  nascimento DateTime?
+
+  descricao String? @db.Text
+
+  tokenRecuperacaoSenha String?
+  dataExpiracaoToken    DateTime?
+
+  categorias   Categoria[]
+  contas       Conta[]
+  insights     Insight[]
+  relatorios     Relatorio[]
+  metas        Meta[]
+  SubCategoria SubCategoria[]
+  trsnsacaoes  Transacao[]
+
+  perfilFinanceiro PerfilFinanceiro?
+
+  dataCriacao     DateTime @default(now())
+  dataAtualizacao DateTime @default(now()) @updatedAt
+
+  @@map("usuario")
+}
+
+model PerfilFinanceiro {
+  id String @id @default(uuid())
+
+  usuarioId String  @unique
+  Usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  dinamicaRecebimento          DinamicaRecebimento?
+  estiloPagamento              EstiloPagamento?
+  previsibilidadeGastosMaiores PrevisibilidadeGastosMaiores?
+  sensibilidadeOrcamento       SensibilidadeOrcamento?
+  comprometimentoRenda         ComprometimentoRenda?
+
+  pontuacao     Decimal?
+  classificacao PerfilUtilizador?
+
+  // controle
+  versao       Int       @default(1)
+  preenchidoEm DateTime?
+  atualizadoEm DateTime  @updatedAt
+  criadoEm     DateTime  @default(now())
+
+  // Controle
+  preenchidoNoOnboarding Boolean @default(false)
+
+  @@index([usuarioId])
+  @@map("perfilfinanceiro")
+}
+
+model Transacao {
+  id        String        @id @default(uuid())
+  tipo      TipoTransacao
+  valor     Decimal
+  descricao String
+  pago      Boolean
+
+  dataLancamento DateTime
+  pagarAte       DateTime? @default(dbgenerated("NULL"))
+  dataPagamento  DateTime? @default(dbgenerated("NULL"))
+
+  usuarioId      String
+  contaId        String
+  contaDestinoId String?
+  categoriaId    String?
+  subCategoriaId String?
+
+  classificacao ClassificacaoMovimentacao?
+
+  dataCriacao     DateTime      @default(now())
+  dataAtualizacao DateTime      @default(now()) @updatedAt
+  Agendamentos    Agendamento[]
+  Categoria       Categoria?    @relation(fields: [categoriaId], references: [id])
+  ContaDestino    Conta?        @relation("ContaDestino", fields: [contaDestinoId], references: [id])
+  Conta           Conta         @relation("ContaOrigem", fields: [contaId], references: [id])
+  Subcategoria    SubCategoria? @relation(fields: [subCategoriaId], references: [id])
+  Usuario         Usuario       @relation(fields: [usuarioId], references: [id])
+
+  @@index([dataLancamento, categoriaId, tipo])
+  @@map("transacao")
+}
+
+model Agendamento {
+  id              String    @id @default(uuid())
+  frequencia      Repeticao
+  proximaExecucao DateTime
+  valor           Decimal
+  repetirAte      DateTime?
+  ativa           Boolean   @default(true)
+
+  pago          Boolean   @default(false)
+  pagarAte      DateTime? @default(dbgenerated("NULL"))
+  dataPagamento DateTime?
+
+  agendamentoAnteriorId String?
+  proximoAgendamentoId  String?
+  transacaoId           String
+  dataCriacao           DateTime  @default(now())
+  dataAtualizacao       DateTime  @default(now()) @updatedAt
+  Transacao             Transacao @relation(fields: [transacaoId], references: [id])
+
+  @@index([ativa, pago])
+  @@map("agendamento")
+}
+
+model Categoria {
+  id              String         @id @default(uuid())
+  nome            String
+  descricao       String?
+  icone           String
+  cor             String
+  tipo            TipoTransacao
+  limiteGastro    Decimal?
+  usuarioId       String?
+  dataCriacao     DateTime       @default(now())
+  dataAtualizacao DateTime       @default(now()) @updatedAt
+  Usuario         Usuario?       @relation(fields: [usuarioId], references: [id])
+  subcategorias   SubCategoria[]
+  Transacao       Transacao[]
+
+  @@map("categoria")
+}
+
+model SubCategoria {
+  id              String      @id @default(uuid())
+  nome            String
+  descricao       String?
+  icone           String
+  limiteGastro    Decimal?
+  categoriaId     String
+  usuarioId       String
+  dataCriacao     DateTime    @default(now())
+  dataAtualizacao DateTime    @default(now()) @updatedAt
+  Categoria       Categoria   @relation(fields: [categoriaId], references: [id])
+  Usuario         Usuario     @relation(fields: [usuarioId], references: [id])
+  Transacao       Transacao[]
+
+  @@map("subcategoria")
+}
+
+model Conta {
+  id          String   @id @default(uuid())
+  nome        String
+  descricao   String?
+  valor       Decimal
+  icone       String
+  limiteGasto Decimal?
+  ehVisivel   Boolean
+
+  ehCartao           Boolean @default(false)
+  diaFechaFatura     Int?
+  diaPagamentoCartao Int?
+
+  cor               String
+  usuarioId         String
+  dataCriacao       DateTime    @default(now())
+  dataAtualizacao   DateTime    @default(now()) @updatedAt
+  Usuario           Usuario     @relation(fields: [usuarioId], references: [id])
+  Meta              Meta[]
+  TransacoesDestino Transacao[] @relation("ContaDestino")
+  Transacoes        Transacao[] @relation("ContaOrigem")
+
+  @@map("conta")
+}
+
+model Meta {
+  id              String   @id @default(uuid())
+  descricao       String
+  objetivo        Decimal
+  dataConclusao   DateTime
+  usuarioId       String
+  contaId         String
+  dataCriacao     DateTime @default(now())
+  dataAtualizacao DateTime @default(now()) @updatedAt
+  Conta           Conta    @relation(fields: [contaId], references: [id])
+  Usuario         Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@map("meta")
+}
+
+model Insight {
+  id              String      @id @default(cuid())
+  periodo         Repeticao
+  tipo            InsightType
+  titulo          String
+  descricao       String
+  dataCriacao     DateTime    @default(now())
+  dataExpiracao   DateTime
+  dataAtualizacao DateTime    @default(now()) @updatedAt
+  usuarioId       String
+  Usuario         Usuario     @relation(fields: [usuarioId], references: [id])
+
+  @@map("insight")
+}
+
+model Relatorio {
+  id              String      @id @default(cuid())
+
+  titulo          String
+  descricao       String
+
+  dataCriacao     DateTime    @default(now())
+  dataAtualizacao DateTime    @default(now()) @updatedAt
+  usuarioId       String
+  Usuario         Usuario     @relation(fields: [usuarioId], references: [id])
+
+  @@map("relatorio")
+}
+
+enum Sexo {
+  MASCULINO
+  FEMININO
+  OUTRO
+}
+
+enum TipoTransacao {
+  receita
+  despesa
+  transferencia
+}
+
+enum Repeticao {
+  DIARIA
+  SEMANAL
+  QUINZENAL
+  MENSAL
+  BIMESTRAL
+  TRIMESTRAL
+  SEMESTRAL
+  ANUAL
+}
+
+enum InsightType {
+  ALERTA
+  INFO
+  DICA
+  TENDENCIA
+  ANOMALIA
+  POSITIVO
+  NEGATIVO
+}
+
+enum ClassificacaoMovimentacao {
+  REGULAR
+  SAZONAL
+  EXTRAORDINARIA
+}
+
+enum DinamicaRecebimento {
+  FIXO_DATAS_CERTAS // salário/valores fixos
+  FIXO_COM_EXTRAS // base fixa + extras
+  MUITO_VARIAVEL // autônomo/variável
+}
+
+enum EstiloPagamento {
+  A_VISTA // pix/débito
+  CARTAO_SEM_PARCELAR // cartão mas evita parcelar
+  PARCELA_FREQUENTE // parcela para distribuir
+}
+
+enum PrevisibilidadeGastosMaiores {
+  SEI_OS_MESES // sabe em quais meses
+  SEI_QUE_EXISTE_SURPREENDE // sabe que existe mas surpreende
+  NAO_PENSA_ATE_CHEGAR // não planeja
+}
+
+enum SensibilidadeOrcamento {
+  FIXOS_ALTOS // aluguel/financiamento
+  MICROGASTOS // delivery/café/lazer
+  IMPREVISTOS // saúde/manutenção
+}
+
+enum ComprometimentoRenda {
+  QUASE_TUDO // muito preso
+  METADE // equilibrado
+  POUCO // decide no mês
+}
+
+enum PerfilUtilizador {
+  METODICO
+  EQUILIBRANTE
+  DINAMICO
+}

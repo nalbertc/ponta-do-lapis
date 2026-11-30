@@ -1,0 +1,67 @@
+﻿persona,mes,tipo,categoria_nome,categoria_id,valor
+Thiago_Engenheiro,43,receita,Salário,5c3b4d89-6818-4397-88f2-29dd361379b6,9712.05
+Thiago_Engenheiro,43,receita,Renda Extra,eab77160-9f05-40c9-b179-e1b242915137,844.53
+Thiago_Engenheiro,43,despesa,Moradia,4e0e3871-8a8c-40b9-adb6-e9e6a3ca3e6c,2517.26
+Thiago_Engenheiro,43,despesa,Supermercado,ecb00cda-f1be-44ea-ba54-6b4db2d9f434,1447.61
+Thiago_Engenheiro,43,despesa,Alimentação,8804d42c-6f09-47ea-aabf-128e6aae1640,926.35
+Thiago_Engenheiro,43,despesa,Transporte,b9d404c6-e16e-4ebf-82a9-83263ad5d8a2,752.28
+Thiago_Engenheiro,43,despesa,Saúde,12470513-b22e-4732-8900-13e01435e852,343.49
+Thiago_Engenheiro,43,despesa,Lazer,f2988923-59f0-4cf2-ac29-99e9a20b99f5,412.18
+Thiago_Engenheiro,43,despesa,Educação,e6fef58d-e5ea-466e-8f53-7d09c31c694b,269.01
+Thiago_Engenheiro,43,despesa,Despesas pessoais,ccc80133-c15f-47b9-8f33-d5494961da60,395.88
+Thiago_Engenheiro,43,despesa,Celular/TV/Internet,8890fb60-d094-46fd-bce0-8d6df2a2d9ba,313.21
+Thiago_Engenheiro,44,receita,Salário,5c3b4d89-6818-4397-88f2-29dd361379b6,9780.75
+Thiago_Engenheiro,44,receita,Renda Extra,eab77160-9f05-40c9-b179-e1b242915137,850.5
+Thiago_Engenheiro,44,despesa,Moradia,4e0e3871-8a8c-40b9-adb6-e9e6a3ca3e6c,2640.68
+Thiago_Engenheiro,44,despesa,Supermercado,ecb00cda-f1be-44ea-ba54-6b4db2d9f434,1386.54
+Thiago_Engenheiro,44,despesa,Alimentação,8804d42c-6f09-47ea-aabf-128e6aae1640,802.34
+Thiago_Engenheiro,44,despesa,Transporte,b9d404c6-e16e-4ebf-82a9-83263ad5d8a2,809.03
+Thiago_Engenheiro,44,despesa,Saúde,12470513-b22e-4732-8900-13e01435e852,394.35
+Thiago_Engenheiro,44,despesa,Lazer,f2988923-59f0-4cf2-ac29-99e9a20b99f5,418.19
+Thiago_Engenheiro,44,despesa,Educação,e6fef58d-e5ea-466e-8f53-7d09c31c694b,276.99
+Thiago_Engenheiro,44,despesa,Despesas pessoais,ccc80133-c15f-47b9-8f33-d5494961da60,346.35
+Thiago_Engenheiro,44,despesa,Celular/TV/Internet,8890fb60-d094-46fd-bce0-8d6df2a2d9ba,320.77
+Thiago_Engenheiro,45,receita,Salário,5c3b4d89-6818-4397-88f2-29dd361379b6,9591.37
+Thiago_Engenheiro,45,receita,Renda Extra,eab77160-9f05-40c9-b179-e1b242915137,834.03
+Thiago_Engenheiro,45,despesa,Moradia,4e0e3871-8a8c-40b9-adb6-e9e6a3ca3e6c,2469.48
+Thiago_Engenheiro,45,despesa,Supermercado,ecb00cda-f1be-44ea-ba54-6b4db2d9f434,1328.31
+Thiago_Engenheiro,45,despesa,Alimentação,8804d42c-6f09-47ea-aabf-128e6aae1640,869.18
+Thiago_Engenheiro,45,despesa,Transporte,b9d404c6-e16e-4ebf-82a9-83263ad5d8a2,703.65
+Thiago_Engenheiro,45,despesa,Saúde,12470513-b22e-4732-8900-13e01435e852,375.37
+Thiago_Engenheiro,45,despesa,Lazer,f2988923-59f0-4cf2-ac29-99e9a20b99f5,408.82
+Thiago_Engenheiro,45,despesa,Educação,e6fef58d-e5ea-466e-8f53-7d09c31c694b,281.52
+Thiago_Engenheiro,45,despesa,Despesas pessoais,ccc80133-c15f-47b9-8f33-d5494961da60,357.34
+Thiago_Engenheiro,45,despesa,Celular/TV/Internet,8890fb60-d094-46fd-bce0-8d6df2a2d9ba,549.47
+Thiago_Engenheiro,46,receita,Salário,5c3b4d89-6818-4397-88f2-29dd361379b6,9672.82
+Thiago_Engenheiro,46,receita,Renda Extra,eab77160-9f05-40c9-b179-e1b242915137,841.11
+Thiago_Engenheiro,46,despesa,Moradia,4e0e3871-8a8c-40b9-adb6-e9e6a3ca3e6c,2544.58
+Thiago_Engenheiro,46,despesa,Supermercado,ecb00cda-f1be-44ea-ba54-6b4db2d9f434,1395.54
+Thiago_Engenheiro,46,despesa,Alimentação,8804d42c-6f09-47ea-aabf-128e6aae1640,827.29
+Thiago_Engenheiro,46,despesa,Transporte,b9d404c6-e16e-4ebf-82a9-83263ad5d8a2,735.56
+Thiago_Engenheiro,46,despesa,Saúde,12470513-b22e-4732-8900-13e01435e852,373.51
+Thiago_Engenheiro,46,despesa,Lazer,f2988923-59f0-4cf2-ac29-99e9a20b99f5,400.16
+Thiago_Engenheiro,46,despesa,Educação,e6fef58d-e5ea-466e-8f53-7d09c31c694b,299.7
+Thiago_Engenheiro,46,despesa,Despesas pessoais,ccc80133-c15f-47b9-8f33-d5494961da60,342.57
+Thiago_Engenheiro,46,despesa,Celular/TV/Internet,8890fb60-d094-46fd-bce0-8d6df2a2d9ba,415.76
+Thiago_Engenheiro,47,receita,Salário,5c3b4d89-6818-4397-88f2-29dd361379b6,9787.77
+Thiago_Engenheiro,47,receita,Renda Extra,eab77160-9f05-40c9-b179-e1b242915137,851.11
+Thiago_Engenheiro,47,despesa,Moradia,4e0e3871-8a8c-40b9-adb6-e9e6a3ca3e6c,2444.27
+Thiago_Engenheiro,47,despesa,Supermercado,ecb00cda-f1be-44ea-ba54-6b4db2d9f434,1500.43
+Thiago_Engenheiro,47,despesa,Alimentação,8804d42c-6f09-47ea-aabf-128e6aae1640,1003.36
+Thiago_Engenheiro,47,despesa,Transporte,b9d404c6-e16e-4ebf-82a9-83263ad5d8a2,812.08
+Thiago_Engenheiro,47,despesa,Saúde,12470513-b22e-4732-8900-13e01435e852,367.5
+Thiago_Engenheiro,47,despesa,Lazer,f2988923-59f0-4cf2-ac29-99e9a20b99f5,422.01
+Thiago_Engenheiro,47,despesa,Educação,e6fef58d-e5ea-466e-8f53-7d09c31c694b,317.23
+Thiago_Engenheiro,47,despesa,Despesas pessoais,ccc80133-c15f-47b9-8f33-d5494961da60,377.87
+Thiago_Engenheiro,47,despesa,Celular/TV/Internet,8890fb60-d094-46fd-bce0-8d6df2a2d9ba,404.25
+Thiago_Engenheiro,48,receita,Salário,5c3b4d89-6818-4397-88f2-29dd361379b6,15662.06
+Thiago_Engenheiro,48,receita,Renda Extra,eab77160-9f05-40c9-b179-e1b242915137,5220.68
+Thiago_Engenheiro,48,despesa,Moradia,4e0e3871-8a8c-40b9-adb6-e9e6a3ca3e6c,3860.46
+Thiago_Engenheiro,48,despesa,Supermercado,ecb00cda-f1be-44ea-ba54-6b4db2d9f434,2145.66
+Thiago_Engenheiro,48,despesa,Alimentação,8804d42c-6f09-47ea-aabf-128e6aae1640,1298.49
+Thiago_Engenheiro,48,despesa,Transporte,b9d404c6-e16e-4ebf-82a9-83263ad5d8a2,1290.86
+Thiago_Engenheiro,48,despesa,Saúde,12470513-b22e-4732-8900-13e01435e852,567.81
+Thiago_Engenheiro,48,despesa,Lazer,f2988923-59f0-4cf2-ac29-99e9a20b99f5,739.18
+Thiago_Engenheiro,48,despesa,Educação,e6fef58d-e5ea-466e-8f53-7d09c31c694b,459.3
+Thiago_Engenheiro,48,despesa,Despesas pessoais,ccc80133-c15f-47b9-8f33-d5494961da60,598.99
+Thiago_Engenheiro,48,despesa,Celular/TV/Internet,8890fb60-d094-46fd-bce0-8d6df2a2d9ba,971.09

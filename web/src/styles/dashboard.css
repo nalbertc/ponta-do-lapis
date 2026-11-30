@@ -1,0 +1,32 @@
+.AppGlass {
+  display: grid;
+  height: 100%;
+  width: 100%;
+  /* gap: 16px; */
+  grid-template-columns: 14rem auto;
+}
+
+.height {
+  height: calc(100% - 80px);
+}
+
+/* .AppGlassExpaned {
+  display: grid;
+  height: 100%;
+  width: 100%;
+  grid-template-columns: 14rem auto;
+} */
+
+/* @media screen and (max-width: 1200px) {
+  .AppGlass {
+    grid-template-columns: 72px auto;
+  }
+
+
+} */
+
+@media screen and (max-width: 768px) {
+  .AppGlass {
+    grid-template-columns: 1fr;
+  }
+}

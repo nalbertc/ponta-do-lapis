@@ -1,0 +1,621 @@
+import { Categoria, Conta } from "@prisma/client";
+import { endOfMonth, startOfMonth, subMonths } from "date-fns";
+import { Request, Response } from "express";
+import { z } from "zod";
+import { prisma } from "../database";
+import {
+  getTransacoesPeriodo,
+  ITransacaoFormatada,
+} from "../utils/formatar_transacaoes";
+import { getCurrentUser } from "../utils/getUser";
+import { getTransacoesFuturasPeriodo } from "../utils/transacaoes_futuras";
+
+function getStartOfLastSixMonths() {
+  const today = new Date("2025-12-20");
+  const sixMonthsAgo = subMonths(today, 11);
+  const startOfPeriod = startOfMonth(sixMonthsAgo);
+  return startOfPeriod;
+}
+
+function getEndOfSixMonthsFromNow(): Date {
+  const hoje = new Date();
+  const seisMesesAFrente = new Date(hoje);
+  seisMesesAFrente.setMonth(hoje.getMonth() + 6);
+
+  // Último dia do mês (mês seguinte, dia 0)
+  const ultimoDia = new Date(
+    seisMesesAFrente.getFullYear(),
+    seisMesesAFrente.getMonth() + 1,
+    0,
+  );
+
+  return ultimoDia;
+}
+
+export default {
+  async index(req: Request, res: Response) {
+    const createIntervaloReqQuery = z.object({
+      dataInicio: z.string().optional(),
+      dataFim: z.string().optional(),
+    });
+
+    try {
+      const usuario = await getCurrentUser(req);
+      const {
+        dataInicio = startOfMonth(new Date()),
+        dataFim = endOfMonth(new Date()),
+      } = createIntervaloReqQuery.parse(req.query);
+
+      if (!usuario) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
+      const transacoesFormatadas = await getTransacoesPeriodo(
+        usuario.id,
+        new Date(dataInicio),
+        new Date(dataFim),
+      );
+
+      const contas = await prisma.conta.findMany({
+        where: {
+          usuarioId: usuario.id,
+        },
+      });
+
+      const insights = await prisma.insight.findMany({
+        where: {
+          usuarioId: usuario.id,
+        },
+        orderBy: {
+          dataCriacao: "desc",
+        },
+      });
+
+      const categorias = await prisma.categoria.findMany({
+        where: {
+          OR: [{ usuarioId: usuario.id }, { usuarioId: null }],
+        },
+      });
+
+      const transacoesRecentes = await prisma.transacao.findMany({
+        take: 5,
+        where: {
+          usuarioId: usuario.id,
+        },
+        orderBy: {
+          dataCriacao: "desc",
+        },
+      });
+      const categoriasRecentes = await prisma.categoria.findMany({
+        take: 3,
+        where: {
+          usuarioId: usuario.id,
+        },
+        orderBy: {
+          dataCriacao: "desc",
+        },
+      });
+      const contasRecentes = await prisma.conta.findMany({
+        take: 2,
+        where: {
+          usuarioId: usuario.id,
+        },
+        orderBy: {
+          dataCriacao: "desc",
+        },
+      });
+
+      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas);
+
+      const avanco = await processTransactions(
+        transacoesFormatadas,
+        usuario.id,
+      );
+
+      const dadosCategorias = agruparPorCategoria(
+        transacoesFormatadas,
+        categorias,
+      );
+
+      const patrimonio = calcularBalanco(contas);
+
+      let valor: {
+        id: string;
+        data: Date;
+        tipo: "transacao" | "conta" | "categoria" | "subcategoria";
+        desc: string;
+        icone?: string;
+        cor?: string;
+        transacao?: "receita" | "despesa" | "transferencia";
+      }[] = [];
+
+      transacoesRecentes.map((transacao) => {
+        valor.push({
+          id: transacao.id,
+          data: transacao.dataCriacao,
+          tipo: "transacao",
+          desc: transacao.descricao,
+          transacao: transacao.tipo,
+        });
+      });
+
+      contasRecentes.map((conta) => {
+        valor.push({
+          id: conta.id,
+          data: conta.dataCriacao,
+          tipo: "conta",
+          desc: conta.nome,
+          icone: conta.icone,
+          cor: conta.cor,
+        });
+      });
+
+      categoriasRecentes.map((categoria) => {
+        valor.push({
+          id: categoria.id,
+          data: categoria.dataCriacao,
+          tipo: "categoria",
+          desc: categoria.nome,
+          icone: categoria.icone,
+          cor: categoria.cor,
+        });
+      });
+
+      const isf = await calcularISF(usuario.id, avanco.meses, patrimonio);
+
+      return res.status(200).json({
+        isf,
+        avanco,
+        balancoPeriodo,
+        patrimonio,
+        categorias: dadosCategorias,
+        atividadesRecentes: valor,
+        transacoes: transacoesFormatadas,
+        insights,
+      });
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json("Internal server error");
+    }
+  },
+};
+
+export function agruparPorCategoria(
+  transacoes: ITransacaoFormatada[],
+  categorias: Categoria[],
+) {
+  const categoriasMap = new Map();
+
+  transacoes.forEach((transacao) => {
+    const { categoriaId, categoria, valor, tipo } = transacao;
+
+    if (!categoriasMap.has(categoriaId)) {
+      // Primeira ocorrência desta categoria
+      categoriasMap.set(categoriaId, {
+        id: categoriaId,
+        nome: categoria,
+        valor: valor,
+        cor: categorias.find((item) => item.id === categoriaId)?.cor,
+        tipo: tipo,
+      });
+    } else {
+      // Já existe, soma o valor
+      const categoriaExistente = categoriasMap.get(categoriaId)!;
+      categoriaExistente.valor += valor;
+    }
+  });
+
+  return Array.from(categoriasMap.values());
+}
+
+export function calcularValorTransacoes(transacoes: ITransacaoFormatada[]) {
+  const valorReceitas = transacoes
+    ?.filter(
+      (transacao) => transacao.tipo === "receita" && transacao.pago === true,
+    )
+    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
+
+  const valorDespesas = transacoes
+    ?.filter(
+      (transacao) => transacao.tipo === "despesa" && transacao.pago === true,
+    )
+    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
+
+  const valorReceitasFuturas = transacoes
+    ?.filter(
+      (transacao) => transacao.tipo === "receita" && transacao.pago === false,
+    )
+    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
+
+  const valorDespesasFuturas = transacoes
+    ?.filter(
+      (transacao) => transacao.tipo === "despesa" && transacao.pago === false,
+    )
+    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
+
+  return {
+    valorReceitas,
+    valorReceitasFuturas,
+    valorDespesas,
+    valorDespesasFuturas,
+    balanco: valorReceitas - valorDespesas,
+    projecao:
+      valorReceitas -
+      valorDespesas +
+      (valorReceitasFuturas - valorDespesasFuturas),
+  };
+}
+
+export const processTransactions = async (
+  transacoesMes: ITransacaoFormatada[],
+  usuarioID: string,
+) => {
+  const transacoes = await getTransacoesPeriodo(
+    usuarioID,
+    getStartOfLastSixMonths(),
+    endOfMonth(new Date("2025-12-20")),
+  );
+
+  const sortedTransactions = transacoes?.sort(
+    (a, b) =>
+      new Date(a.dataLancamento).getTime() -
+      new Date(b.dataLancamento).getTime(),
+  );
+
+  const sortedTransactionsDias = transacoesMes?.sort(
+    (a, b) =>
+      new Date(a.dataLancamento).getTime() -
+      new Date(b.dataLancamento).getTime(),
+  );
+
+  const monthlyData = new Map<string, { receitas: number; despesas: number }>();
+
+  const monthlyDataDias = new Map<
+    string,
+    { receitas: number; despesas: number }
+  >();
+
+  sortedTransactions.forEach((transaction) => {
+    const month = formatarDataCustom(transaction.dataLancamento, "MES YYYY");
+
+    if (!monthlyData.has(month)) {
+      monthlyData.set(month, { receitas: 0, despesas: 0 });
+    }
+
+    if (transaction.tipo === "receita" && transaction.pago) {
+      monthlyData.get(month)!.receitas += parseFloat(String(transaction.valor));
+    } else if (transaction.tipo === "despesa" && transaction.pago) {
+      monthlyData.get(month)!.despesas += parseFloat(String(transaction.valor));
+    }
+  });
+
+  sortedTransactionsDias?.forEach((transaction) => {
+    const month = formatarDataCustom(transaction.dataLancamento, "DD MES");
+
+    if (!monthlyDataDias.has(month)) {
+      monthlyDataDias.set(month, { receitas: 0, despesas: 0 });
+    }
+
+    if (transaction.tipo === "receita" && transaction.pago) {
+      monthlyDataDias.get(month)!.receitas += parseFloat(
+        String(transaction.valor),
+      );
+    } else if (transaction.tipo === "despesa" && transaction.pago) {
+      monthlyDataDias.get(month)!.despesas += parseFloat(
+        String(transaction.valor),
+      );
+    }
+  });
+
+  const labels = Array.from(monthlyData.keys());
+  const receitas = Array.from(monthlyData.values()).map(
+    (data) => data.receitas,
+  );
+  const despesas = Array.from(monthlyData.values()).map(
+    (data) => data.despesas,
+  );
+
+  const saldoAcumulado = Array.from(monthlyData.values()).map(
+    (data) => data.receitas - data.despesas,
+  );
+
+  console.log(labels);
+
+  // ------------------
+  const labelsDias = Array.from(monthlyDataDias.keys());
+  const receitasDias = Array.from(monthlyDataDias.values()).map(
+    (data) => data.receitas,
+  );
+  const despesasDias = Array.from(monthlyDataDias.values()).map(
+    (data) => data.despesas,
+  );
+
+  const saldoAcumuladoDias = Array.from(monthlyDataDias.values()).map(
+    (data) => data.receitas - data.despesas,
+  );
+  return {
+    meses: {
+      labels,
+      receitas,
+      despesas,
+      saldoAcumulado,
+    },
+    dias: {
+      labels: labelsDias,
+      receitas: receitasDias,
+      despesas: despesasDias,
+      saldoAcumulado: saldoAcumuladoDias,
+    },
+  };
+};
+
+const despesasFuturas6Meses = async (
+  transacoesMes: ITransacaoFormatada[],
+  usuarioID: string,
+) => {
+  const sortedTransactions = transacoesMes?.sort(
+    (a, b) =>
+      new Date(a.dataLancamento).getTime() -
+      new Date(b.dataLancamento).getTime(),
+  );
+
+  const monthlyData = new Map<string, { receitas: number; despesas: number }>();
+
+  sortedTransactions.forEach((transaction) => {
+    const month = formatarDataCustom(
+      transaction.pagarAte ? transaction.pagarAte : transaction.dataLancamento,
+      "MES YYYY",
+    );
+
+    if (!monthlyData.has(month)) {
+      monthlyData.set(month, { receitas: 0, despesas: 0 });
+    }
+
+    if (transaction.tipo === "receita" && !transaction.pago) {
+      monthlyData.get(month)!.receitas += parseFloat(String(transaction.valor));
+    } else if (transaction.tipo === "despesa" && !transaction.pago) {
+      monthlyData.get(month)!.despesas += parseFloat(String(transaction.valor));
+    }
+  });
+
+  const labels = Array.from(monthlyData.keys());
+
+  const receitas = Array.from(monthlyData.values()).map(
+    (data) => data.receitas,
+  );
+  const despesas = Array.from(monthlyData.values()).map(
+    (data) => data.despesas,
+  );
+
+  const saldoAcumulado = Array.from(monthlyData.values()).map(
+    (data) => data.receitas - data.despesas,
+  );
+
+  return {
+    meses: {
+      labels,
+      receitas,
+      despesas,
+      saldoAcumulado,
+    },
+  };
+};
+
+export function calcularBalanco(contas: Conta[]) {
+  const contasVisiveis = contas?.filter(
+    (conta) => conta.ehVisivel && !conta.ehCartao,
+  );
+
+  const totalDisponivelParaVisializacao = contasVisiveis?.reduce(
+    (acc, conta) => {
+      return acc + Number(conta.valor);
+    },
+    0,
+  );
+
+  return totalDisponivelParaVisializacao;
+}
+
+export function formatarDataCustom(
+  data: Date,
+  formato:
+    | "DD/MM/YYYY"
+    | "YYYY-MM-DD"
+    | "DD MES"
+    | "MES YYYY"
+    | "DD de MES de YYYY"
+    | "DD/MM/YYYY HH:mm"
+    | "HH:mm" = "DD/MM/YYYY",
+) {
+  const date = new Date(data);
+
+  const dia = String(date.getDate()).padStart(2, "0");
+  const mes = String(date.getMonth() + 1).padStart(2, "0");
+  const ano = date.getFullYear();
+  const hora = String(date.getHours()).padStart(2, "0");
+  const minuto = String(date.getMinutes()).padStart(2, "0");
+
+  const formatos = {
+    "DD/MM/YYYY": `${dia}/${mes}/${ano}`,
+    "DD MES": `${dia} ${obterNomeMes(date.getMonth()).slice(0, 3) + "."}`,
+    "MES YYYY": `${obterNomeMes(date.getMonth()).slice(0, 3) + "."} ${ano}`,
+    "YYYY-MM-DD": `${ano}-${mes}-${dia}`,
+    "DD de MES de YYYY": `${dia} de ${obterNomeMes(date.getMonth())} de ${ano}`,
+    "DD/MM/YYYY HH:mm": `${dia}/${mes}/${ano} ${hora}:${minuto}`,
+    "HH:mm": `${hora}:${minuto}`,
+  };
+
+  return formatos[formato] || formatos["DD/MM/YYYY"];
+}
+
+function obterNomeMes(mes: number) {
+  const meses = [
+    "Janeiro",
+    "Fevereiro",
+    "Março",
+    "Abril",
+    "Maio",
+    "Junho",
+    "Julho",
+    "Agosto",
+    "Setembro",
+    "Outubro",
+    "Novembro",
+    "Dezembro",
+  ];
+  return meses[mes];
+}
+
+export async function calcularISF(
+  usuarioId: string,
+  despesasMensais: {
+    labels: string[];
+    receitas: number[];
+    despesas: number[];
+    saldoAcumulado: number[];
+  },
+  saldo: number,
+) {
+  const transacoes = await getTransacoesPeriodo(
+    usuarioId,
+    startOfMonth(new Date()),
+    endOfMonth(new Date()),
+  );
+
+  const balanco = calcularValorTransacoes(transacoes);
+
+  function calcularIMR(valor: {
+    valorReceitas: number;
+    valorReceitasFuturas: number;
+    valorDespesas: number;
+    valorDespesasFuturas: number;
+    balanco: number;
+    projecao: number;
+  }) {
+    if (valor.valorReceitas <= 0) {
+      // Se não há receitas, mas há despesas = situação crítica
+      if (valor.valorDespesas > 0) {
+        return 0;
+      }
+      // Se não há receitas nem despesas = dados insuficientes
+      return 0;
+    }
+
+    const imr =
+      (valor.valorReceitas - valor.valorDespesas) / valor.valorReceitas;
+
+    if (imr <= 0) {
+      return 0;
+    } else if (imr >= 0.3) {
+      return 100;
+    }
+
+    return (imr / 0.3) * 100;
+  }
+
+  function calcularICR(valor: {
+    valorReceitas: number;
+    valorReceitasFuturas: number;
+    valorDespesas: number;
+    valorDespesasFuturas: number;
+    balanco: number;
+    projecao: number;
+  }) {
+    if (valor.valorReceitas <= 0) return 0;
+
+    const icr = valor.valorDespesas / valor.valorReceitas;
+
+    if (icr >= 1) return 0;
+    if (icr <= 0.5) return 100;
+
+    console.log(icr);
+
+    return ((1 - icr) / 0.5) * 100;
+  }
+
+  function calcularIL(despesas: number[]) {
+    const mediaDespesasMensais =
+      despesas.length > 0
+        ? despesas.reduce((acc, num) => acc + num, 0) / despesas.length
+        : 0;
+
+    if (mediaDespesasMensais === 0) {
+      return 100;
+    }
+
+    const il = saldo / mediaDespesasMensais;
+
+    if (il <= 0) {
+      return 0;
+    } else if (il >= 6) {
+      return 100;
+    }
+
+    console.log({ il });
+
+    return (il / 6) * 100;
+  }
+
+  async function calcularIPF() {
+    const transacoes = await getTransacoesFuturasPeriodo(
+      usuarioId,
+      endOfMonth(new Date()),
+      getEndOfSixMonthsFromNow(),
+    );
+
+    const avanco = await despesasFuturas6Meses(transacoes, usuarioId);
+
+    const totalReceitasAgendadas = avanco.meses.receitas.reduce(
+      (acumulador, numero) => acumulador + numero,
+      0,
+    );
+
+    const totalDespesasAgendadas = avanco.meses.despesas.reduce(
+      (acumulador, numero) => acumulador + numero,
+      0,
+    );
+
+    if (totalDespesasAgendadas <= 0) {
+      return totalReceitasAgendadas > 0 ? 100 : 0;
+    }
+
+    const ifp = totalReceitasAgendadas / totalDespesasAgendadas;
+    console.log({ ifp });
+
+    if (ifp <= 1) {
+      return 0;
+    } else if (ifp >= 1.5) {
+      return 100;
+    }
+
+    return ((ifp - 1) / 0.5) * 100;
+  }
+
+  const indicadores = {
+    irm: {
+      valor: calcularIMR(balanco),
+      peso: 0.2,
+    },
+    icr: {
+      valor: calcularICR(balanco),
+      peso: 0.3,
+    },
+    il: {
+      valor: calcularIL(despesasMensais.despesas),
+      peso: 0.35,
+    },
+    ipf: {
+      valor: await calcularIPF(),
+      peso: 0.15,
+    },
+  };
+
+  console.log(indicadores);
+
+  return (
+    indicadores.irm.valor * indicadores.irm.peso +
+    indicadores.icr.valor * indicadores.icr.peso +
+    indicadores.il.valor * indicadores.il.peso +
+    indicadores.ipf.valor * indicadores.ipf.peso
+  );
+}

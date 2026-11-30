@@ -1,0 +1,17 @@
+.sidebar-right {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  width: 17rem;
+  transition: all 300ms ease;
+  right: 0;
+}
+
+@media screen and (max-width: 768px) {
+  .sidebar-right {
+    position: absolute;
+    right: 0;
+    width: 75%;
+    height: 100%;
+  }
+}
