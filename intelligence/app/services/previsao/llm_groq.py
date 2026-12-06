@@ -4,7 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 from openai import OpenAI
 
 client = OpenAI(
-    api_key=,
+    api_key="",
     base_url="https://api.groq.com/openai/v1"
 )
 
