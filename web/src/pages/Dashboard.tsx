@@ -104,8 +104,8 @@ export function Dashboard() {
   };
 
   const handleNext = () => {
-    const start = new Date(dataInicio);
-    const end = new Date(dataFim);
+    const start = parseLocalDate(dataInicio);
+    const end = parseLocalDate(dataFim);
 
     switch (periodType) {
       case "dia":
