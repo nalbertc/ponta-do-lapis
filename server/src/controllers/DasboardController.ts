@@ -184,6 +184,9 @@ export function agruparPorCategoria(
   transacoes.forEach((transacao) => {
     const { categoriaId, categoria, valor, tipo } = transacao;
 
+    // Transferências movimentam valores entre contas, não são receitas/despesas.
+    if (tipo === "transferencia") return;
+
     if (!categoriasMap.has(categoriaId)) {
       // Primeira ocorrência desta categoria
       categoriasMap.set(categoriaId, {
