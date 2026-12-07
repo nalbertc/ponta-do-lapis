@@ -19,7 +19,7 @@ import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
 import { ResumoObrigacoes, TransacaoFiltradas } from "../utils/types";
-import { toApiPeriod } from "../utils/datePeriod";
+import { parseLocalDate, toApiPeriod } from "../utils/datePeriod";
 import { toLocalDateTimeString } from "./Transacoes";
 
 interface IBalancoPeriodo {
@@ -96,8 +96,8 @@ export function Relatorio() {
   };
 
   const handlePrevious = () => {
-    const start = new Date(dataInicio);
-    const end = new Date(dataFim);
+    const start = parseLocalDate(dataInicio);
+    const end = parseLocalDate(dataFim);
     if (periodType === "personalizado") {
       const days = differenceInDays(end, start) + 1;
       _setDataInicio(toLocalDateTimeString(subDays(start, days)));
