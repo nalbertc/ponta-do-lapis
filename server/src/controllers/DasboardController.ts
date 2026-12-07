@@ -581,6 +581,7 @@ export async function calcularISF(
       usuarioId,
       inicioPeriodo,
       fimPeriodo,
+      timeZone,
     );
 
     const avanco = await despesasFuturas6Meses(transacoes, usuarioId, timeZone);
