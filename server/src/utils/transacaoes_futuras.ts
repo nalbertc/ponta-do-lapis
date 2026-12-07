@@ -30,7 +30,8 @@ export interface ITransacaoFormatada {
 export async function getTransacoesFuturasPeriodo(
   usuarioId: string,
   dataInicio?: Date,
-  dataFim?: Date
+  dataFim?: Date,
+  db: typeof prisma = prisma,
 ): Promise<ITransacaoFormatada[]> {
   const now = new Date();
 
@@ -95,15 +96,15 @@ export async function getTransacoesFuturasPeriodo(
   // -----------------------------------------------------
   // 🔹 1. TRANSACOES DO PERÍODO
   // -----------------------------------------------------
-  const transacoes = await prisma.transacao.findMany({
+  const transacoes = await db.transacao.findMany({
     where: {
       usuarioId,
       OR: [
         {
-          dataLancamento: { gte: dataInicio, lte: dataFim },
+          dataLancamento: { gte: dataInicio, lt: dataFim },
         },
         {
-          pagarAte: { gte: dataInicio, lte: dataFim },
+          pagarAte: { gte: dataInicio, lt: dataFim },
         },
       ],
       pago: false,
@@ -153,12 +154,12 @@ export async function getTransacoesFuturasPeriodo(
   // -----------------------------------------------------
   // 🔹 2. AGENDAMENTOS
   // -----------------------------------------------------
-  const agendamentos = await prisma.agendamento.findMany({
+  const agendamentos = await db.agendamento.findMany({
     where: {
       Transacao: { usuarioId },
       OR: [
         {
-          proximaExecucao: { gte: dataInicio, lte: dataFim },
+          proximaExecucao: { gte: dataInicio, lt: dataFim },
         },
       ],
       pago: false,
@@ -216,7 +217,7 @@ export async function getTransacoesFuturasPeriodo(
     where: {
       Transacao: { usuarioId },
       repetirAte: { gte: dataInicio },
-      proximaExecucao: { lte: dataFim },
+      proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
     },
     include: {
