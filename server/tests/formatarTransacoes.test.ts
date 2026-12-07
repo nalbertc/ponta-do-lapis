@@ -339,3 +339,59 @@ test("normaliza agendamento sem categoria para strings vazias", async () => {
   assert.equal(resultado[0].categoriaId, "");
   assert.equal(resultado[0].categoria, "");
 });
+
+
+test("normaliza projeção sem categoria para strings vazias", async () => {
+  const dataInicio = new Date(2025, 5, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 5, 30, 23, 59, 59, 999);
+  const primeiraExecucao = new Date(2025, 3, 1, 12, 0, 0);
+  const proximaExecucao = new Date(2025, 4, 1, 12, 0, 0);
+  const repetirAte = new Date(2025, 6, 1, 12, 0, 0);
+
+  const agendamento = {
+    id: "agendamento-projecao-sem-categoria",
+    frequencia: "MENSAL",
+    proximaExecucao,
+    repetirAte,
+    valor: 55,
+    pago: false,
+    Transacao: {
+      id: "transacao-projecao-sem-categoria",
+      descricao: "Despesa recorrente",
+      tipo: "despesa",
+      valor: 55,
+      dataLancamento: primeiraExecucao,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: null,
+      Conta: {
+        ehCartao: false,
+        diaFechaFatura: null,
+        diaPagamentoCartao: null,
+      },
+    },
+  };
+
+  let chamadasAgendamento = 0;
+  const db = {
+    transacao: { findMany: async () => [] },
+    agendamento: {
+      findMany: async () => {
+        chamadasAgendamento += 1;
+        return chamadasAgendamento === 2 ? [agendamento] : [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].origem, "projecao");
+  assert.equal(resultado[0].categoriaId, "");
+  assert.equal(resultado[0].categoria, "");
+});
