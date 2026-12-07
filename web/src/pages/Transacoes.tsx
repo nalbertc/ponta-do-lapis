@@ -580,7 +580,7 @@ export const LocalIcon: React.FC<LocalIconProps> = ({ name, size = 28, color = '
 };
 
 export function toLocalDateTimeString(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const pad = (n: number, size = 2) => String(n).padStart(size, "0");
 
   return (
     date.getFullYear() +
@@ -593,6 +593,8 @@ export function toLocalDateTimeString(date: Date) {
     ":" +
     pad(date.getMinutes()) +
     ":" +
-    pad(date.getSeconds())
+    pad(date.getSeconds()) +
+    "." +
+    pad(date.getMilliseconds(), 3)
   );
 }
