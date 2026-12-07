@@ -7,7 +7,7 @@ export type OrigemObrigacao = "transacao" | "agendamento" | "projecao";
 
 export interface ObrigacaoEntrada {
   id: string;
-  descricao: string;
+  descricao?: string;
   tipo: TipoTransacao;
   valor: number;
   pago: boolean;
