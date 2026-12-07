@@ -3,6 +3,7 @@ import { ptBR } from "date-fns/locale";
 
 import React from "react";
 import { Text } from "./Text";
+import { parseLocalDate } from "../utils/datePeriod";
 
 type Props = {
   periodType: string;
@@ -27,14 +28,14 @@ const PeriodLabel: React.FC<Props> = ({
         <input
           type="date"
           className="bg-backgroundLight dark:bg-backgroundDark h-8 px-4 rounded-md"
-          value={dataInicio ? format(dataInicio, "yyyy-MM-dd") : ""}
+          value={dataInicio ? format(parseLocalDate(dataInicio), "yyyy-MM-dd") : ""}
           onChange={(e) => onChangeDataInicio?.(e.target.value)}
         />
         <span className="mx-1">-</span>
         <input
           type="date"
           className="bg-backgroundLight dark:bg-backgroundDark h-8 px-4 rounded-md"
-          value={dataFim ? format(dataFim, "yyyy-MM-dd") : ""}
+          value={dataFim ? format(parseLocalDate(dataFim), "yyyy-MM-dd") : ""}
           onChange={(e) => onChangeDataFim?.(e.target.value)}
         />
       </div>
