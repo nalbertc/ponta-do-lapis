@@ -25,9 +25,12 @@ export default {
         dataFim = startOfMonth(addMonths(new Date(), 1)),
       } = createIntervaloReqQuery.parse(req.query);
 
+      const inicioPeriodo = new Date(dataInicio);
+      const fimPeriodo = new Date(dataFim);
+
       // Busca os 3 meses anteriores
       const periodosAnteriores = Array.from({ length: 3 }, (_, index) => {
-        const mes = subMonths(dataInicio, index + 1);
+        const mes = subMonths(inicioPeriodo, index + 1);
 
         return {
           dataInicio: startOfMonth(mes),
@@ -42,8 +45,8 @@ export default {
       // Transações do período atual
       const transacoesFormatadas = await getTransacoesPeriodo(
         usuario.id,
-        new Date(dataInicio),
-        new Date(dataFim),
+        inicioPeriodo,
+        fimPeriodo,
       );
 
       // Busca as transações dos 3 períodos anteriores
