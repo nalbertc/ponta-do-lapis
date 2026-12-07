@@ -37,6 +37,16 @@ test("classifica obrigações considerando o dia local inteiro como prazo", () =
       pagarAte: null,
       origem: "agendamento",
     },
+    {
+      id: "marcador-inativo",
+      tipo: "despesa",
+      valor: 999,
+      pago: false,
+      ativa: false,
+      dataLancamento: new Date("2026-12-06T12:00:00.000Z"),
+      pagarAte: null,
+      origem: "agendamento",
+    },
   ];
 
   const resumo = resumirObrigacoes(obrigacoes, referencia, "America/Sao_Paulo");
