@@ -51,7 +51,7 @@ test("busca e formata transações do usuário dentro do intervalo informado", a
   assert.deepEqual(consultaTransacoes, {
     where: {
       usuarioId: "usuario-1",
-      dataLancamento: { gte: dataInicio, lte: dataFim },
+      dataLancamento: { gte: dataInicio, lt: dataFim },
     },
     include: {
       Categoria: true,
@@ -156,7 +156,7 @@ test("retorna agendamentos pagos e não pagos preservando o status", async () =>
   assert.deepEqual(consultaAgendamentos, {
     where: {
       Transacao: { usuarioId: "usuario-1" },
-      proximaExecucao: { gte: dataInicio, lte: dataFim },
+      proximaExecucao: { gte: dataInicio, lt: dataFim },
     },
     orderBy: { proximaExecucao: "asc" },
     include: {
@@ -454,7 +454,7 @@ test("gera projeções somente após a próxima execução registrada e até rep
     where: {
       Transacao: { usuarioId: "usuario-1" },
       repetirAte: { gte: dataInicio },
-      proximaExecucao: { lte: dataFim },
+      proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
     },
     include: {
