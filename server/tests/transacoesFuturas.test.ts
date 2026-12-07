@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
-import { getTransacoesFuturasPeriodo } from "../src/utils/transacaoes_futuras";
+import {
+  calcularDataPagamentoSimples,
+  getTransacoesFuturasPeriodo,
+} from "../src/utils/transacaoes_futuras";
 
 test("consulta transações futuras com início inclusivo e fim exclusivo", async () => {
   const dataInicio = new Date("2025-03-01T00:00:00.000Z");
@@ -123,4 +126,22 @@ test("não gera projeção cuja próxima ocorrência coincide com o fim exclusiv
   );
 
   assert.deepEqual(resultado, []);
+});
+
+
+test("calcula vencimento de cartão conforme o fuso do calendário do usuário", () => {
+  const conta = {
+    ehCartao: true,
+    diaFechaFatura: 10,
+    diaPagamentoCartao: 20,
+  } as unknown as Parameters<typeof calcularDataPagamentoSimples>[1];
+
+  // 11/03/2025 06:30 UTC corresponde a 10/03/2025 23:30 em Los Angeles.
+  const vencimento = calcularDataPagamentoSimples(
+    new Date("2025-03-11T06:30:00.000Z"),
+    conta,
+    "America/Los_Angeles",
+  );
+
+  assert.equal(vencimento?.toISOString(), "2025-03-20T19:00:00.000Z");
 });
