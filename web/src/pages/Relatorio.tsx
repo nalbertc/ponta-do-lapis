@@ -120,8 +120,8 @@ export function Relatorio() {
   };
 
   const handleNext = () => {
-    const start = new Date(dataInicio);
-    const end = new Date(dataFim);
+    const start = parseLocalDate(dataInicio);
+    const end = parseLocalDate(dataFim);
     if (periodType === "personalizado") {
       const days = differenceInDays(end, start) + 1;
       _setDataInicio(toLocalDateTimeString(addDays(start, days)));
