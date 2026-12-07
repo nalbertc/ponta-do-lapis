@@ -104,7 +104,7 @@ export async function getTransacoesPeriodo(
   const transacoes = await db.transacao.findMany({
     where: {
       usuarioId,
-      dataLancamento: { gte: dataInicio, lte: dataFim },
+      dataLancamento: { gte: dataInicio, lt: dataFim },
     },
     include: {
       Categoria: true,
@@ -155,7 +155,7 @@ export async function getTransacoesPeriodo(
   const agendamentos = await db.agendamento.findMany({
     where: {
       Transacao: { usuarioId },
-      proximaExecucao: { gte: dataInicio, lte: dataFim },
+      proximaExecucao: { gte: dataInicio, lt: dataFim },
     },
     orderBy: { proximaExecucao: "asc" },
     include: {
@@ -210,7 +210,7 @@ export async function getTransacoesPeriodo(
     where: {
       Transacao: { usuarioId },
       repetirAte: { gte: dataInicio },
-      proximaExecucao: { lte: dataFim },
+      proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
     },
     include: {
@@ -235,7 +235,7 @@ export async function getTransacoesPeriodo(
       ag.frequencia,
     );
 
-    while (dataExecucao <= repetirAte && dataExecucao <= dataFim!) {
+    while (dataExecucao <= repetirAte && dataExecucao < dataFim!) {
       if (dataExecucao >= dataInicio!) {
         const numeroParcela = calcularNumeroParcela(
           ag.id,
