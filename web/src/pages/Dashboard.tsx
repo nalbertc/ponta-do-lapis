@@ -370,6 +370,31 @@ export function Dashboard() {
               </div>
             </div>
 
+            <div className="bg-cardLigth dark:bg-cardDark rounded-lg px-4 py-3">
+              <div className="mb-3">
+                <Heading size="sm">Obrigações no período selecionado</Heading>
+                <Text size="sm">Considera despesas registradas no período, sem incluir projeções.</Text>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {([
+                  ["Futuras", dashboard?.obrigacoesPeriodo?.futuras],
+                  ["Pendentes", dashboard?.obrigacoesPeriodo?.pendentes],
+                  ["Atrasadas", dashboard?.obrigacoesPeriodo?.atrasadas],
+                ] as const).map(([titulo, grupo]) => (
+                  <div key={titulo} className="rounded-lg border border-slate-400/30 p-3">
+                    <Text>{titulo}</Text>
+                    <div className="font-bold text-lg">
+                      {new Intl.NumberFormat("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      }).format(grupo?.valor ?? 0)}
+                    </div>
+                    <Text size="sm">{grupo?.quantidade ?? 0} obrigação(ões)</Text>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* --------------------- cards ------------------------------- */}
             <div className="w-full gap-4 flex md:flex-row flex-col">
 
