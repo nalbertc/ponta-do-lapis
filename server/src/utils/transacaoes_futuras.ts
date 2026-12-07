@@ -255,7 +255,8 @@ export async function getTransacoesFuturasPeriodo(
 
         const pagarAte = calcularDataPagamentoSimples(
           new Date(dataExecucao),
-          ag.Transacao.Conta
+          ag.Transacao.Conta,
+          timeZone,
         );
 
         resultado.push({
@@ -287,7 +288,8 @@ export async function getTransacoesFuturasPeriodo(
 }
 export function calcularDataPagamentoSimples(
   dataLancamento: Date,
-  conta: Conta
+  conta: Conta,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): Date | null {
   if (!conta?.ehCartao || !conta.diaFechaFatura || !conta.diaPagamentoCartao) {
     return null;
