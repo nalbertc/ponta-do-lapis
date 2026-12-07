@@ -69,7 +69,7 @@ export function Relatorio() {
   const [relatorio, setDashboard] = useState<IRelatorio>({} as IRelatorio)
   const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date("2025-12-20"))));
   const [dataFim, _setDataFim] = useState(toLocalDateTimeString(endOfMonth(new Date("2025-12-20"))));
-  const { notifications, setNumberNotif } = useGlobal()
+  const { notifications } = useGlobal()
 
   const [refresh] = useState(false);
   const [periodType, setPeriodType] = useState<PeriodType>("mes");
@@ -157,16 +157,6 @@ export function Relatorio() {
 
 
 
-
-  async function handlenewRelatorio() {
-    try {
-
-      await api.post("/relatorios/novo")
-
-    } catch (error) {
-      alert(error)
-    }
-  }
 
   console.log(relatorio)
 
