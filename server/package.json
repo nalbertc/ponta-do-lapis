@@ -7,7 +7,8 @@
     "dev": "ts-node-dev --respawn --clear --transpile-only --exit-child --watch src src/server.ts",
     "vercel-build": "prisma generate && prisma db push && prisma db seed",
     "start": "ts-node src/server.js",
-    "mock": "ts-node prisma/mock.ts"
+    "mock": "ts-node prisma/mock.ts",
+    "test": "ts-node tests/calcularProximaExecucao.test.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
