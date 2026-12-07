@@ -29,7 +29,7 @@ import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
 import { IDashboard } from "../utils/types";
-import { toApiPeriod } from "../utils/datePeriod";
+import { parseLocalDate, toApiPeriod } from "../utils/datePeriod";
 import { AccountIcon } from "./Contas";
 import { toLocalDateTimeString } from "./Transacoes";
 
@@ -67,8 +67,8 @@ export function Dashboard() {
   setNumberNotif(dashboard?.insights?.length)
 
   const handlePrevious = () => {
-    const start = new Date(dataInicio);
-    const end = new Date(dataFim);
+    const start = parseLocalDate(dataInicio);
+    const end = parseLocalDate(dataFim);
 
     switch (periodType) {
       case "dia":
