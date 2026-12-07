@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
-import { getTransacoesPeriodo } from "../src/utils/formatar_transacaoes";
+import { getTransacoesPeriodo, ITransacaoFormatada } from "../src/utils/formatar_transacaoes";
+import { agruparPorCategoria } from "../src/controllers/DasboardController";
 
 test("busca e formata transações do usuário dentro do intervalo informado", async () => {
   const dataInicio = new Date(2025, 0, 1, 0, 0, 0);
@@ -481,3 +482,44 @@ test("gera projeções somente após a próxima execução registrada e até rep
   );
 });
 
+
+
+test("não soma transferências no agrupamento por categoria", () => {
+  const transacoes = [
+    {
+      id: "despesa-1",
+      descricao: "Compra",
+      tipo: "despesa",
+      valor: 25,
+      pago: true,
+      categoriaId: "categoria-1",
+      categoria: "Alimentação",
+      dataLancamento: new Date("2025-01-10T12:00:00.000Z"),
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      transacaoOrigem: "despesa-1",
+      origem: "transacao",
+    },
+    {
+      id: "transferencia-1",
+      descricao: "Entre contas",
+      tipo: "transferencia",
+      valor: 100,
+      pago: true,
+      categoriaId: "categoria-1",
+      categoria: "Alimentação",
+      dataLancamento: new Date("2025-01-11T12:00:00.000Z"),
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      contaDestinoId: "conta-2",
+      transacaoOrigem: "transferencia-1",
+      origem: "transacao",
+    },
+  ] as unknown as ITransacaoFormatada[];
+
+  const resultado = agruparPorCategoria(transacoes, []);
+
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].tipo, "despesa");
+  assert.equal(resultado[0].valor, 25);
+});
