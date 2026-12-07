@@ -31,6 +31,7 @@ export async function getTransacoesPeriodo(
   usuarioId: string,
   dataInicio?: Date,
   dataFim?: Date,
+  db: typeof prisma = prisma,
 ): Promise<ITransacaoFormatada[]> {
   const now = new Date();
 
@@ -100,7 +101,7 @@ export async function getTransacoesPeriodo(
   // -----------------------------------------------------
   // 🔹 1. TRANSACOES DO PERÍODO
   // -----------------------------------------------------
-  const transacoes = await prisma.transacao.findMany({
+  const transacoes = await db.transacao.findMany({
     where: {
       usuarioId,
       dataLancamento: { gte: dataInicio, lte: dataFim },
@@ -151,7 +152,7 @@ export async function getTransacoesPeriodo(
   // -----------------------------------------------------
   // 🔹 2. AGENDAMENTOS
   // -----------------------------------------------------
-  const agendamentos = await prisma.agendamento.findMany({
+  const agendamentos = await db.agendamento.findMany({
     where: {
       Transacao: { usuarioId },
       proximaExecucao: { gte: dataInicio, lte: dataFim },
