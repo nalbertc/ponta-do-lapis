@@ -492,7 +492,7 @@ export function Transacoes() {
                                   {transacao.descricao}
                                 </div>
                                 <div className="text-xs font-light text-gray-400">
-                                  {contas.find(conta => conta.id === transacao.contaId)?.nome} | {transacao.tipo === "transferencia" ? contas.find(conta => conta.id === transacao.contaDestinoId)?.nome : transacao.categoria}
+                                  {contas.find(conta => conta.id === transacao.contaId)?.nome} | {transacao.tipo === "transferencia" ? contas.find(conta => conta.id === transacao.contaDestinoId)?.nome : transacao.categoria || "Sem categoria"}
                                 </div>
 
                               </div>
