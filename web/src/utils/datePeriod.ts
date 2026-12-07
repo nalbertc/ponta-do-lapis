@@ -45,5 +45,6 @@ export function toApiPeriod(dataInicio: string, dataFim: string) {
   return {
     dataInicio: inicio.toISOString(),
     dataFim: fimExclusivo.toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
 }
