@@ -149,6 +149,7 @@ test("consulta transações e apenas agendamentos ativos não pagos", async () =
         tipo: "despesa",
       },
       pago: false,
+      ativa: true,
     },
     select: {
       id: true,
