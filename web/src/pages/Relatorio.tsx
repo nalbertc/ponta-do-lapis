@@ -73,7 +73,7 @@ export function Relatorio() {
 
   const [refresh] = useState(false);
   const [periodType, setPeriodType] = useState<PeriodType>("mes");
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(new Date("2025-12-20"));
 
   const subPeriod = (date: Date) => {
     switch (periodType) {
