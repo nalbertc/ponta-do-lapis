@@ -1,4 +1,5 @@
 import { addMonths, startOfMonth, subMonths } from "date-fns";
+import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { Request, Response } from "express";
 import z from "zod";
 import { prisma } from "../database";
@@ -16,6 +17,14 @@ export default {
     const createIntervaloReqQuery = z.object({
       dataInicio: z.string().datetime({ offset: true }).optional(),
       dataFim: z.string().datetime({ offset: true }).optional(),
+      timeZone: z.string().refine((value) => {
+        try {
+          new Intl.DateTimeFormat("en-US", { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Fuso horário inválido").optional(),
     });
 
     try {
@@ -23,18 +32,21 @@ export default {
       const {
         dataInicio = startOfMonth(new Date()).toISOString(),
         dataFim = startOfMonth(addMonths(new Date(), 1)).toISOString(),
+        timeZone = "UTC",
       } = createIntervaloReqQuery.parse(req.query);
 
       const inicioPeriodo = new Date(dataInicio);
       const fimPeriodo = new Date(dataFim);
 
-      // Busca os 3 meses anteriores
+      // Calcula os períodos anteriores no fuso do calendário do navegador.
+      const inicioPeriodoLocal = toZonedTime(inicioPeriodo, timeZone);
       const periodosAnteriores = Array.from({ length: 3 }, (_, index) => {
-        const mes = subMonths(inicioPeriodo, index + 1);
+        const inicioLocal = startOfMonth(subMonths(inicioPeriodoLocal, index + 1));
+        const fimLocal = startOfMonth(subMonths(inicioPeriodoLocal, index));
 
         return {
-          dataInicio: startOfMonth(mes),
-          dataFim: startOfMonth(addMonths(mes, 1)),
+          dataInicio: fromZonedTime(inicioLocal, timeZone),
+          dataFim: fromZonedTime(fimLocal, timeZone),
         };
       });
 
