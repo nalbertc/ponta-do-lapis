@@ -10,6 +10,7 @@ import {
 } from "../utils/formatar_transacaoes";
 import { getCurrentUser } from "../utils/getUser";
 import { getTransacoesFuturasPeriodo } from "../utils/transacaoes_futuras";
+import { resumirObrigacoes } from "../utils/obrigacoes";
 
 function getStartOfLastSixMonths(timeZone: string): Date {
   const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
@@ -100,6 +101,11 @@ export default {
       });
 
       const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas);
+      const obrigacoesPeriodo = resumirObrigacoes(
+        transacoesFormatadas,
+        new Date(),
+        timeZone,
+      );
 
       const avanco = await processTransactions(
         transacoesFormatadas,
@@ -162,6 +168,7 @@ export default {
         isf,
         avanco,
         balancoPeriodo,
+        obrigacoesPeriodo,
         patrimonio,
         categorias: dadosCategorias,
         atividadesRecentes: valor,
