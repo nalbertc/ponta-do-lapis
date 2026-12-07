@@ -75,7 +75,8 @@ export function resumirObrigacoes(
 ): ResumoObrigacoes {
   const itens = obrigacoes
     .map((obrigacao) => classificarObrigacao(obrigacao, referencia, timeZone))
-    .filter((item): item is ObrigacaoClassificada => item !== null);
+    .filter((item): item is ObrigacaoClassificada => item !== null)
+    .sort((a, b) => a.vencimento.getTime() - b.vencimento.getTime());
 
   const criarGrupo = (status: StatusObrigacao): GrupoObrigacoes => {
     const registros = itens.filter((item) => item.status === status);
