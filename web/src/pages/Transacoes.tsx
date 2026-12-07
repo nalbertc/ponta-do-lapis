@@ -26,6 +26,7 @@ import { useGlobal } from "../contexts/GlobalContext";
 import { api } from "../services/api";
 import { date, filtroTransacoes, getUltimos30Dias } from "../utils/pageTransaction";
 import { Transacao, TransacaoFiltradas } from "../utils/types";
+import { toApiPeriod } from "../utils/datePeriod";
 import { PeriodType } from "./Dashboard";
 
 export interface TransacoesResponse {
@@ -52,10 +53,7 @@ export function Transacoes() {
     (async () => {
       try {
         const { data }: { data: TransacaoFiltradas[] } = await api.get("/transacoes/formatadas", {
-          params: {
-            dataFim,
-            dataInicio
-          }
+          params: toApiPeriod(dataInicio, dataFim)
         });
 
         data.sort((a, b) => new Date(b.dataLancamento).getTime() - new Date(a.dataLancamento).getTime())
