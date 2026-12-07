@@ -11,26 +11,10 @@ import {
 import { getCurrentUser } from "../utils/getUser";
 import { getTransacoesFuturasPeriodo } from "../utils/transacaoes_futuras";
 
-function getStartOfLastSixMonths() {
-  const today = new Date("2025-12-20");
-  const sixMonthsAgo = subMonths(today, 11);
-  const startOfPeriod = startOfMonth(sixMonthsAgo);
-  return startOfPeriod;
-}
-
-function getEndOfSixMonthsFromNow(): Date {
-  const hoje = new Date();
-  const seisMesesAFrente = new Date(hoje);
-  seisMesesAFrente.setMonth(hoje.getMonth() + 6);
-
-  // Último dia do mês (mês seguinte, dia 0)
-  const ultimoDia = new Date(
-    seisMesesAFrente.getFullYear(),
-    seisMesesAFrente.getMonth() + 1,
-    0,
-  );
-
-  return ultimoDia;
+function getStartOfLastSixMonths(timeZone: string): Date {
+  const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
+  const inicioLocal = startOfMonth(subMonths(referenciaLocal, 11));
+  return fromZonedTime(inicioLocal, timeZone);
 }
 
 export default {
@@ -120,6 +104,7 @@ export default {
       const avanco = await processTransactions(
         transacoesFormatadas,
         usuario.id,
+        timeZone,
       );
 
       const dadosCategorias = agruparPorCategoria(
@@ -259,11 +244,18 @@ export function calcularValorTransacoes(transacoes: ITransacaoFormatada[]) {
 export const processTransactions = async (
   transacoesMes: ITransacaoFormatada[],
   usuarioID: string,
+  timeZone = "UTC",
 ) => {
+  const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
+  const fimHistorico = fromZonedTime(
+    startOfMonth(addMonths(referenciaLocal, 1)),
+    timeZone,
+  );
+
   const transacoes = await getTransacoesPeriodo(
     usuarioID,
-    getStartOfLastSixMonths(),
-    startOfMonth(addMonths(new Date("2025-12-20"), 1)),
+    getStartOfLastSixMonths(timeZone),
+    fimHistorico,
   );
 
   const sortedTransactions = transacoes?.sort(
@@ -286,7 +278,7 @@ export const processTransactions = async (
   >();
 
   sortedTransactions.forEach((transaction) => {
-    const month = formatarDataCustom(transaction.dataLancamento, "MES YYYY");
+    const month = formatarDataCustom(transaction.dataLancamento, "MES YYYY", timeZone);
 
     if (!monthlyData.has(month)) {
       monthlyData.set(month, { receitas: 0, despesas: 0 });
@@ -300,7 +292,7 @@ export const processTransactions = async (
   });
 
   sortedTransactionsDias?.forEach((transaction) => {
-    const month = formatarDataCustom(transaction.dataLancamento, "DD MES");
+    const month = formatarDataCustom(transaction.dataLancamento, "DD MES", timeZone);
 
     if (!monthlyDataDias.has(month)) {
       monthlyDataDias.set(month, { receitas: 0, despesas: 0 });
@@ -436,8 +428,9 @@ export function formatarDataCustom(
     | "DD de MES de YYYY"
     | "DD/MM/YYYY HH:mm"
     | "HH:mm" = "DD/MM/YYYY",
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ) {
-  const date = new Date(data);
+  const date = toZonedTime(new Date(data), timeZone);
 
   const dia = String(date.getDate()).padStart(2, "0");
   const mes = String(date.getMonth() + 1).padStart(2, "0");
@@ -575,10 +568,17 @@ export async function calcularISF(
   }
 
   async function calcularIPF() {
+    const agoraLocal = toZonedTime(new Date(), timeZone);
+    const inicioPeriodo = fromZonedTime(endOfMonth(agoraLocal), timeZone);
+    const fimPeriodo = fromZonedTime(
+      startOfMonth(addMonths(agoraLocal, 7)),
+      timeZone,
+    );
+
     const transacoes = await getTransacoesFuturasPeriodo(
       usuarioId,
-      endOfMonth(new Date()),
-      getEndOfSixMonthsFromNow(),
+      inicioPeriodo,
+      fimPeriodo,
     );
 
     const avanco = await despesasFuturas6Meses(transacoes, usuarioId);
