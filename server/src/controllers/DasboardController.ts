@@ -1,5 +1,6 @@
 import { Categoria, Conta } from "@prisma/client";
 import { addMonths, endOfMonth, startOfMonth, subMonths } from "date-fns";
+import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../database";
@@ -37,6 +38,14 @@ export default {
     const createIntervaloReqQuery = z.object({
       dataInicio: z.string().datetime({ offset: true }).optional(),
       dataFim: z.string().datetime({ offset: true }).optional(),
+      timeZone: z.string().refine((value) => {
+        try {
+          new Intl.DateTimeFormat("en-US", { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Fuso horário inválido").optional(),
     });
 
     try {
@@ -44,6 +53,7 @@ export default {
       const {
         dataInicio = startOfMonth(new Date()).toISOString(),
         dataFim = startOfMonth(addMonths(new Date(), 1)).toISOString(),
+        timeZone = "UTC",
       } = createIntervaloReqQuery.parse(req.query);
 
       if (!usuario) {
@@ -161,7 +171,7 @@ export default {
         });
       });
 
-      const isf = await calcularISF(usuario.id, avanco.meses, patrimonio);
+      const isf = await calcularISF(usuario.id, avanco.meses, patrimonio, timeZone);
 
       return res.status(200).json({
         isf,
@@ -475,11 +485,19 @@ export async function calcularISF(
     saldoAcumulado: number[];
   },
   saldo: number,
+  timeZone = "UTC",
 ) {
+  const agoraLocal = toZonedTime(new Date(), timeZone);
+  const inicioMes = fromZonedTime(startOfMonth(agoraLocal), timeZone);
+  const inicioProximoMes = fromZonedTime(
+    startOfMonth(addMonths(agoraLocal, 1)),
+    timeZone,
+  );
+
   const transacoes = await getTransacoesPeriodo(
     usuarioId,
-    startOfMonth(new Date()),
-    startOfMonth(addMonths(new Date(), 1)),
+    inicioMes,
+    inicioProximoMes,
   );
 
   const balanco = calcularValorTransacoes(transacoes);
