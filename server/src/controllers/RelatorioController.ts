@@ -1,4 +1,4 @@
-import { endOfMonth, startOfMonth, subMonths } from "date-fns";
+import { addMonths, startOfMonth, subMonths } from "date-fns";
 import { Request, Response } from "express";
 import z from "zod";
 import { prisma } from "../database";
@@ -22,7 +22,7 @@ export default {
       const usuario = await getCurrentUser(req);
       const {
         dataInicio = startOfMonth(new Date()),
-        dataFim = endOfMonth(new Date()),
+        dataFim = startOfMonth(addMonths(new Date(), 1)),
       } = createIntervaloReqQuery.parse(req.query);
 
       // Busca os 3 meses anteriores
@@ -31,7 +31,7 @@ export default {
 
         return {
           dataInicio: startOfMonth(mes),
-          dataFim: endOfMonth(mes),
+          dataFim: startOfMonth(addMonths(mes, 1)),
         };
       });
 
