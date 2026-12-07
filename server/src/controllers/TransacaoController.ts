@@ -852,8 +852,8 @@ export default {
   async transacoesFormatadas(req: Request, res: Response) {
     try {
       const gettransacoesQueryRequest = z.object({
-        dataInicio: z.string(),
-        dataFim: z.string(),
+        dataInicio: z.string().datetime({ offset: true }),
+        dataFim: z.string().datetime({ offset: true }),
       });
       const { dataFim, dataInicio } = gettransacoesQueryRequest.parse(
         req.query,
