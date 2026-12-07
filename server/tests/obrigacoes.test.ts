@@ -16,7 +16,7 @@ test("classifica obrigações considerando o dia local inteiro como prazo", () =
       valor: 100,
       pago: false,
       dataLancamento: new Date("2026-12-01T12:00:00.000Z"),
-      pagarAte: new Date("2026-12-08T04:00:00.000Z"),
+      pagarAte: new Date("2026-12-08T02:59:59.000Z"),
       origem: "transacao",
     },
     {
@@ -25,7 +25,7 @@ test("classifica obrigações considerando o dia local inteiro como prazo", () =
       valor: 50,
       pago: false,
       dataLancamento: new Date("2026-11-01T12:00:00.000Z"),
-      pagarAte: new Date("2026-12-07T04:00:00.000Z"),
+      pagarAte: new Date("2026-12-07T02:59:59.000Z"),
       origem: "transacao",
     },
     {
