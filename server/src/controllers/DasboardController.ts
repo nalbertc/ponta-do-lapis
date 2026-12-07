@@ -1,5 +1,5 @@
 import { Categoria, Conta } from "@prisma/client";
-import { endOfMonth, startOfMonth, subMonths } from "date-fns";
+import { addMonths, endOfMonth, startOfMonth, subMonths } from "date-fns";
 import { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../database";
@@ -43,7 +43,7 @@ export default {
       const usuario = await getCurrentUser(req);
       const {
         dataInicio = startOfMonth(new Date()),
-        dataFim = endOfMonth(new Date()),
+        dataFim = startOfMonth(addMonths(new Date(), 1)),
       } = createIntervaloReqQuery.parse(req.query);
 
       if (!usuario) {
@@ -253,7 +253,7 @@ export const processTransactions = async (
   const transacoes = await getTransacoesPeriodo(
     usuarioID,
     getStartOfLastSixMonths(),
-    endOfMonth(new Date("2025-12-20")),
+    startOfMonth(addMonths(new Date("2025-12-20"), 1)),
   );
 
   const sortedTransactions = transacoes?.sort(
@@ -479,7 +479,7 @@ export async function calcularISF(
   const transacoes = await getTransacoesPeriodo(
     usuarioId,
     startOfMonth(new Date()),
-    endOfMonth(new Date()),
+    startOfMonth(addMonths(new Date(), 1)),
   );
 
   const balanco = calcularValorTransacoes(transacoes);
