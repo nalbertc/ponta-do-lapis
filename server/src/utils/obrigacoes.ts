@@ -7,6 +7,7 @@ export type OrigemObrigacao = "transacao" | "agendamento" | "projecao";
 
 export interface ObrigacaoEntrada {
   id: string;
+  descricao: string;
   tipo: TipoTransacao;
   valor: number;
   pago: boolean;
@@ -113,6 +114,7 @@ export async function getResumoObrigacoesUsuario(
       },
       select: {
         id: true,
+        descricao: true,
         tipo: true,
         valor: true,
         pago: true,
@@ -133,6 +135,7 @@ export async function getResumoObrigacoesUsuario(
         valor: true,
         pago: true,
         proximaExecucao: true,
+        Transacao: { select: { descricao: true } },
         pagarAte: true,
       },
     }),
@@ -146,6 +149,7 @@ export async function getResumoObrigacoesUsuario(
     })),
     ...agendamentos.map((item) => ({
       id: item.id,
+      descricao: item.Transacao.descricao,
       tipo: TipoTransacao.despesa,
       valor: Number(item.valor),
       pago: item.pago,
