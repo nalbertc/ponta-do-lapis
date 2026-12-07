@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { endOfMonth, startOfMonth } from "date-fns";
+import { addDays, addMonths, addWeeks, addYears, differenceInDays, endOfDay, endOfMonth, endOfWeek, endOfYear, startOfDay, startOfMonth, startOfWeek, startOfYear, subDays, subMonths, subWeeks, subYears } from "date-fns";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 // import GaugeChart from 'react-gauge-chart';
@@ -11,6 +11,10 @@ import { Sidebar } from "../components/Sidebar";
 import { SidebarRight } from "../components/SidebarRight";
 import { Text } from "../components/Text";
 import { useGlobal } from "../contexts/GlobalContext";
+import { BsCalendar } from "react-icons/bs";
+import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { PopoverCard } from "../components/Popover";
+import PeriodLabel from "../components/PeriodLabel";
 import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
@@ -68,6 +72,76 @@ export function Relatorio() {
   const { notifications, setNumberNotif } = useGlobal()
 
   const [refresh] = useState(false);
+  const [periodType, setPeriodType] = useState<PeriodType>("mes");
+  const [currentDate, setCurrentDate] = useState(new Date());
+
+  const subPeriod = (date: Date) => {
+    switch (periodType) {
+      case "dia": return subDays(date, 1);
+      case "semana": return subWeeks(date, 1);
+      case "mes": return subMonths(date, 1);
+      case "ano": return subYears(date, 1);
+      default: return date;
+    }
+  };
+
+  const addPeriod = (date: Date) => {
+    switch (periodType) {
+      case "dia": return addDays(date, 1);
+      case "semana": return addWeeks(date, 1);
+      case "mes": return addMonths(date, 1);
+      case "ano": return addYears(date, 1);
+      default: return date;
+    }
+  };
+
+  const handlePrevious = () => {
+    const start = new Date(dataInicio);
+    const end = new Date(dataFim);
+    if (periodType === "personalizado") {
+      const days = differenceInDays(end, start) + 1;
+      _setDataInicio(toLocalDateTimeString(subDays(start, days)));
+      _setDataFim(toLocalDateTimeString(subDays(end, days)));
+      return;
+    }
+    _setDataInicio(toLocalDateTimeString(
+      periodType === "dia" ? startOfDay(subPeriod(start))
+        : periodType === "semana" ? startOfWeek(subPeriod(start))
+          : periodType === "mes" ? startOfMonth(subPeriod(start))
+            : startOfYear(subPeriod(start))
+    ));
+    _setDataFim(toLocalDateTimeString(
+      periodType === "dia" ? endOfDay(subPeriod(end))
+        : periodType === "semana" ? endOfWeek(subPeriod(end))
+          : periodType === "mes" ? endOfMonth(subPeriod(end))
+            : endOfYear(subPeriod(end))
+    ));
+    setCurrentDate(subPeriod(currentDate));
+  };
+
+  const handleNext = () => {
+    const start = new Date(dataInicio);
+    const end = new Date(dataFim);
+    if (periodType === "personalizado") {
+      const days = differenceInDays(end, start) + 1;
+      _setDataInicio(toLocalDateTimeString(addDays(start, days)));
+      _setDataFim(toLocalDateTimeString(addDays(end, days)));
+      return;
+    }
+    _setDataInicio(toLocalDateTimeString(
+      periodType === "dia" ? startOfDay(addPeriod(start))
+        : periodType === "semana" ? startOfWeek(addPeriod(start))
+          : periodType === "mes" ? startOfMonth(addPeriod(start))
+            : startOfYear(addPeriod(start))
+    ));
+    _setDataFim(toLocalDateTimeString(
+      periodType === "dia" ? endOfDay(addPeriod(end))
+        : periodType === "semana" ? endOfWeek(addPeriod(end))
+          : periodType === "mes" ? endOfMonth(addPeriod(end))
+            : endOfYear(addPeriod(end))
+    ));
+    setCurrentDate(addPeriod(currentDate));
+  };
 
   useEffect(() => {
     (async () => {
@@ -104,6 +178,45 @@ export function Relatorio() {
         <MainDash title="Relatório">
           <div className="w-full h-full flex flex-col gap-4 py-2 px-4" >
             <div className="w-full gap-4 flex flex-col">
+              <div className="flex w-full justify-between gap-2 md:flex-row flex-col">
+                <PopoverCard trigger={
+                  <div className="select-block relative w-full h-11 bg-cardLigth dark:bg-headerDark rounded-xl pl-4 pr-10 dark:text-white text-black items-center flex cursor-pointer gap-3">
+                    <BsCalendar size={16} />
+                    <div>Período</div>
+                  </div>
+                }>
+                  <div className="flex flex-col gap-4 w-full">
+                    <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
+                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
+                        setPeriodType("ano");
+                        _setDataInicio(toLocalDateTimeString(startOfYear(new Date())));
+                        _setDataFim(toLocalDateTimeString(endOfYear(new Date())));
+                      }}>12m</button>
+                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
+                        setPeriodType("mes");
+                        _setDataInicio(toLocalDateTimeString(startOfMonth(new Date())));
+                        _setDataFim(toLocalDateTimeString(endOfMonth(new Date())));
+                      }}>30d</button>
+                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
+                        setPeriodType("semana");
+                        _setDataInicio(toLocalDateTimeString(startOfWeek(new Date())));
+                        _setDataFim(toLocalDateTimeString(endOfWeek(new Date())));
+                      }}>7d</button>
+                      <button className="w-full flex items-center justify-center px-2" onClick={() => {
+                        setPeriodType("dia");
+                        _setDataInicio(toLocalDateTimeString(startOfDay(new Date())));
+                        _setDataFim(toLocalDateTimeString(endOfDay(new Date())));
+                      }}>24h</button>
+                      <button className="w-full flex items-center justify-center border-l px-2" onClick={() => setPeriodType("personalizado")}>Personalizado</button>
+                    </div>
+                  </div>
+                </PopoverCard>
+                <div className="select-block relative h-11 bg-cardLigth dark:bg-headerDark rounded-xl px-2 dark:text-white text-black items-center flex cursor-pointer gap-2 justify-between">
+                  <FaChevronLeft onClick={handlePrevious} size={18} />
+                  <PeriodLabel periodType={periodType} currentDate={currentDate} dataFim={dataFim} dataInicio={dataInicio} onChangeDataFim={_setDataFim} onChangeDataInicio={_setDataInicio} />
+                  <FaChevronRight onClick={handleNext} size={18} />
+                </div>
+              </div>
 
               <div className="w-full flex flex-col">
                 <Text>Período atual</Text>
