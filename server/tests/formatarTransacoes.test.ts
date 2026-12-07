@@ -233,7 +233,7 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
   assert.deepEqual(consultaAgendamentos, {
     where: {
       Transacao: { usuarioId: "usuario-1" },
-      proximaExecucao: { gte: dataInicio, lte: dataFim },
+      proximaExecucao: { gte: dataInicio, lt: dataFim },
     },
     orderBy: { proximaExecucao: "asc" },
     include: {
