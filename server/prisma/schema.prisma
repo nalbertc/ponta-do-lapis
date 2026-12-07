@@ -29,7 +29,7 @@ model Usuario {
   SubCategoria SubCategoria[]
   trsnsacaoes  Transacao[]
 
-  perfilFinanceiro PerfilFinanceiro?
+
 
   dataCriacao     DateTime @default(now())
   dataAtualizacao DateTime @default(now()) @updatedAt
@@ -37,33 +37,7 @@ model Usuario {
   @@map("usuario")
 }
 
-model PerfilFinanceiro {
-  id String @id @default(uuid())
 
-  usuarioId String  @unique
-  Usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-
-  dinamicaRecebimento          DinamicaRecebimento?
-  estiloPagamento              EstiloPagamento?
-  previsibilidadeGastosMaiores PrevisibilidadeGastosMaiores?
-  sensibilidadeOrcamento       SensibilidadeOrcamento?
-  comprometimentoRenda         ComprometimentoRenda?
-
-  pontuacao     Decimal?
-  classificacao PerfilUtilizador?
-
-  // controle
-  versao       Int       @default(1)
-  preenchidoEm DateTime?
-  atualizadoEm DateTime  @updatedAt
-  criadoEm     DateTime  @default(now())
-
-  // Controle
-  preenchidoNoOnboarding Boolean @default(false)
-
-  @@index([usuarioId])
-  @@map("perfilfinanceiro")
-}
 
 model Transacao {
   id        String        @id @default(uuid())
@@ -263,38 +237,4 @@ enum ClassificacaoMovimentacao {
   EXTRAORDINARIA
 }
 
-enum DinamicaRecebimento {
-  FIXO_DATAS_CERTAS // salário/valores fixos
-  FIXO_COM_EXTRAS // base fixa + extras
-  MUITO_VARIAVEL // autônomo/variável
-}
 
-enum EstiloPagamento {
-  A_VISTA // pix/débito
-  CARTAO_SEM_PARCELAR // cartão mas evita parcelar
-  PARCELA_FREQUENTE // parcela para distribuir
-}
-
-enum PrevisibilidadeGastosMaiores {
-  SEI_OS_MESES // sabe em quais meses
-  SEI_QUE_EXISTE_SURPREENDE // sabe que existe mas surpreende
-  NAO_PENSA_ATE_CHEGAR // não planeja
-}
-
-enum SensibilidadeOrcamento {
-  FIXOS_ALTOS // aluguel/financiamento
-  MICROGASTOS // delivery/café/lazer
-  IMPREVISTOS // saúde/manutenção
-}
-
-enum ComprometimentoRenda {
-  QUASE_TUDO // muito preso
-  METADE // equilibrado
-  POUCO // decide no mês
-}
-
-enum PerfilUtilizador {
-  METODICO
-  EQUILIBRANTE
-  DINAMICO
-}

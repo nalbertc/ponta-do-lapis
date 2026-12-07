@@ -1,16 +1,8 @@
-import {
-  ComprometimentoRenda,
-  DinamicaRecebimento,
-  EstiloPagamento,
-  PrevisibilidadeGastosMaiores,
-  SensibilidadeOrcamento,
-  Sexo,
-} from "@prisma/client";
+import { Sexo } from "@prisma/client";
 import { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../database";
 import { encriptPassword } from "../services/auth";
-import { calcularFinanceScore } from "../utils/calcular_perfil_finaceiro";
 import { getCurrentUser } from "../utils/getUser";
 
 export default {
@@ -30,26 +22,16 @@ export default {
 
   async criarCadastro(req: Request, res: Response) {
     try {
-      const createPerfilFinanceiroUsuario = z.object({
-        dinamicaRecebimento: z.nativeEnum(DinamicaRecebimento),
-        estiloPagamento: z.nativeEnum(EstiloPagamento),
-        previsibilidadeGastosMaiores: z.nativeEnum(
-          PrevisibilidadeGastosMaiores,
-        ),
-        sensibilidadeOrcamento: z.nativeEnum(SensibilidadeOrcamento),
-        comprometimentoRenda: z.nativeEnum(ComprometimentoRenda),
-      });
-
       const createUserRequestBody = z.object({
         nome: z.string(),
         email: z.string(),
         sexo: z.enum(Object.values(Sexo) as [Sexo, ...Sexo[]]).optional(),
         senha: z.string(),
-        questionario: createPerfilFinanceiroUsuario.optional(),
       });
 
-      const { nome, email, sexo, senha, questionario } =
-        createUserRequestBody.parse(req.body);
+      const { nome, email, sexo, senha } = createUserRequestBody.parse(
+        req.body,
+      );
 
       const verifyEmail = await prisma.usuario.findUnique({
         where: {
@@ -80,32 +62,6 @@ export default {
           },
         },
       });
-
-      if (questionario) {
-        const resultado = calcularFinanceScore({
-          dinamicaRecebimento: questionario.dinamicaRecebimento,
-          estiloPagamento: questionario.estiloPagamento,
-          previsibilidadeGastosMaiores:
-            questionario.previsibilidadeGastosMaiores,
-          sensibilidadeOrcamento: questionario.sensibilidadeOrcamento,
-          comprometimentoRenda: questionario.comprometimentoRenda,
-        });
-
-        await prisma.perfilFinanceiro.create({
-          data: {
-            usuarioId: user.id,
-            dinamicaRecebimento: questionario.dinamicaRecebimento,
-            estiloPagamento: questionario.estiloPagamento,
-            previsibilidadeGastosMaiores:
-              questionario.previsibilidadeGastosMaiores,
-            sensibilidadeOrcamento: questionario.sensibilidadeOrcamento,
-            comprometimentoRenda: questionario.comprometimentoRenda,
-            pontuacao: resultado.pontuacaoTotal,
-            classificacao: resultado.perfil,
-            preenchidoNoOnboarding: true,
-          },
-        });
-      }
 
       return res.status(201).json("Usuário Cadastrado com sucesso!");
     } catch (error) {

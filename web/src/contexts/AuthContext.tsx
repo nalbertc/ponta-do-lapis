@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import Swal from "sweetalert2";
 import { api, createSession } from "../services/api";
-import { IQuestionario } from "../utils/types";
 
 export interface UserProps {
   id: string;
@@ -15,7 +14,7 @@ interface AuthContextType {
   user: UserProps | undefined;
   authenticated: boolean;
   loading: boolean;
-  newUser: (name: string, email: string, password: string, questionario: IQuestionario) => Promise<any>;
+  newUser: (name: string, email: string, password: string) => Promise<any>;
   signIn: (username: string, password: string) => Promise<any>;
   signOut: () => void;
 }
@@ -133,7 +132,7 @@ export function AuthContextProvider({ children }: AuthContextProviderProps) {
   };
 
 
-  async function newUser(name: string, email: string, password: string, questionario: IQuestionario) {
+  async function newUser(name: string, email: string, password: string) {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
 
@@ -142,7 +141,7 @@ export function AuthContextProvider({ children }: AuthContextProviderProps) {
         nome: name,
         email,
         senha: password,
-        questionario
+
       })
 
 

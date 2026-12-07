@@ -15,16 +15,9 @@ import { Button } from "../components/Button";
 import { DarkMode } from "../components/DarkMode";
 import { Heading } from "../components/Heading";
 import { Input } from "../components/Input";
-import { Select } from "../components/Select";
 import { Text } from "../components/Text";
 import { useAuth } from "../contexts/AuthContext";
-import {
-  ComprometimentoRenda,
-  DinamicaRecebimento,
-  EstiloPagamento,
-  PrevisibilidadeGastosMaiores,
-  SensibilidadeOrcamento
-} from "../utils/types";
+
 
 export function Cadastro() {
   const navigate = useNavigate()
@@ -39,14 +32,7 @@ export function Cadastro() {
   const [confirmPassword, setConfitmPassword] = useState("");
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [dinamicaRecebimento, setDinamicaRecebimento] = useState<DinamicaRecebimento | null>(null);
-  const [estiloPagamento, setEstiloPagamento] = useState<EstiloPagamento | null>(null);
-  const [previsibilidadeGastosMaiores, setPrevisibilidadeGastosMaiores] =
-    useState<PrevisibilidadeGastosMaiores | null>(null);
 
-  const [sensibilidadeOrcamento, setSensibilidadeOrcamento] = useState<SensibilidadeOrcamento | null>(null);
-  const [comprometimentoRenda, setComprometimentoRenda] =
-    useState<ComprometimentoRenda | null>(null);
 
 
   async function handleSubmitLogin(e: FormEvent) {
@@ -79,22 +65,9 @@ export function Cadastro() {
     // STEP 2: cria usuário com onboarding (opcional)
     try {
 
-      if (dinamicaRecebimento === null || estiloPagamento === null || previsibilidadeGastosMaiores === null || sensibilidadeOrcamento === null || comprometimentoRenda === null) {
-        Swal.fire({
-          title: "Atenção!",
-          text: "Todos os campos devem ser preenchidos",
-          icon: "warning",
-        });
-        return
-      }
 
-      await newUser(name, email, password, {
-        dinamicaRecebimento,
-        estiloPagamento,
-        previsibilidadeGastosMaiores,
-        sensibilidadeOrcamento,
-        comprometimentoRenda
-      });
+
+      await newUser(name, email, password);
 
 
     } catch (error) {
@@ -155,7 +128,7 @@ export function Cadastro() {
               className="flex flex-col w-full items-center gap-6"
             >
 
-              {step === 1 ? (
+              {(
                 <div className="flex flex-col gap-4 w-full">
                   <Input
                     placeholder="Nome Completo"
@@ -187,64 +160,6 @@ export function Cadastro() {
                     value={confirmPassword}
                     onChange={(e) => setConfitmPassword(e.target.value)}
                   />
-                </div>
-              ) : (
-                <div className="flex flex-col gap-4 w-full dark:text-white">
-
-                  <Select
-                    value={dinamicaRecebimento ?? ""}
-                    onChange={(e) => setDinamicaRecebimento(e.target.value as DinamicaRecebimento)}
-                    className="w-full rounded-xl border px-3 py-2 bg-transparent dark:border-zinc-800"
-                  >
-                    <option value="">Como você descreveria a chegada do seu dinheiro?</option>
-                    <option value="FIXO_DATAS_CERTAS">Recebo valores fixos em datas certas (Ex: Salário)</option>
-                    <option value="FIXO_COM_EXTRAS">Meu ganho base é fixo, mas sempre tem extras (Ex: Comissões).</option>
-                    <option value="MUITO_VARIAVEL">Meus ganhos mudam muito todo mês (Ex: Autônomo).</option>
-                  </Select>
-
-                  <Select
-                    value={estiloPagamento ?? ""}
-                    onChange={(e) => setEstiloPagamento(e.target.value as EstiloPagamento)}
-                    className="w-full rounded-xl border px-3 py-2 bg-transparent dark:border-zinc-800"
-                  >
-                    <option value="">Como você costuma pagar suas compras do dia a dia?</option>
-                    <option value="A_VISTA">Prefiro pagar tudo à vista (Pix/Débito).</option>
-                    <option value="CARTAO_SEM_PARCELAR">Uso cartão de crédito, mas evito parcelar.</option>
-                    <option value="PARCELA_FREQUENTE">Parcelo compras frequentes para aliviar o mês.</option>
-                  </Select>
-
-                  <Select
-                    value={previsibilidadeGastosMaiores ?? ""}
-                    onChange={(e) => setPrevisibilidadeGastosMaiores(e.target.value as PrevisibilidadeGastosMaiores)}
-                    className="w-full rounded-xl border px-3 py-2 bg-transparent dark:border-zinc-800"
-                  >
-                    <option value="">Você costuma se planejar para gastos anuais (como impostos, seguros ou festas)?</option>
-                    <option value="SEI_OS_MESES">Sim, já sei em quais meses eles acontecem.</option>
-                    <option value="SEI_QUE_EXISTE_SURPREENDE">Sei que eles existem, mas acabam me surpreendendo.</option>
-                    <option value="NAO_PENSA_ATE_CHEGAR">Não costumo pensar neles até o boleto chegar.</option>
-                  </Select>
-
-                  <Select
-                    value={sensibilidadeOrcamento ?? ""}
-                    onChange={(e) => setSensibilidadeOrcamento(e.target.value as SensibilidadeOrcamento)}
-                    className="w-full rounded-xl border px-3 py-2 bg-transparent dark:border-zinc-800"
-                  >
-                    <option value="">Qual desses gastos mais impacta sua sensação de 'dinheiro acabando'?</option>
-                    <option value="FIXOS_ALTOS">Contas fixas e altas (Aluguel, Financiamentos).</option>
-                    <option value="MICROGASTOS">Pequenos gastos frequentes (Delivery, Café, Lazer).</option>
-                    <option value="IMPREVISTOS">Imprevistos e emergências (Saúde, Manutenções).</option>
-                  </Select>
-
-                  <Select
-                    value={comprometimentoRenda ?? ""}
-                    onChange={(e) => setComprometimentoRenda(e.target.value as ComprometimentoRenda)}
-                    className="w-full rounded-xl border px-3 py-2 bg-transparent dark:border-zinc-800"
-                  >
-                    <option value="">Quanto do seu orçamento você sente que já está 'preso' antes do mês começar?</option>
-                    <option value="QUASE_TUDO">Quase tudo (Muitas contas fixas e assinaturas).</option>
-                    <option value="METADE">Metade (Tenho um bom equilíbrio entre fixo e variável).</option>
-                    <option value="POUCO">Pouco (Meus gastos dependem muito do que decido fazer no mês).</option>
-                  </Select>
                 </div>
               )}
 
