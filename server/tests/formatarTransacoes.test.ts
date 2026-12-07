@@ -173,3 +173,71 @@ test("retorna agendamentos pagos e não pagos preservando o status", async () =>
     ],
   );
 });
+
+test("caracteriza o retorno de agendamento inativo cuja próxima execução ultrapassa repetirAte", async () => {
+  const dataInicio = new Date(2025, 2, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 2, 31, 23, 59, 59, 999);
+  const primeiraExecucao = new Date(2025, 0, 1, 12, 0, 0);
+  const repetirAte = new Date(2025, 1, 28, 23, 59, 59, 999);
+  const proximaExecucao = new Date(2025, 2, 1, 12, 0, 0);
+
+  const agendamentoInativo = {
+    id: "agendamento-inativo",
+    frequencia: "MENSAL",
+    proximaExecucao,
+    repetirAte,
+    ativa: false,
+    valor: 95,
+    pago: false,
+    pagarAte: null,
+    Transacao: {
+      id: "transacao-recorrente",
+      descricao: "Assinatura",
+      tipo: "despesa",
+      valor: 95,
+      dataLancamento: primeiraExecucao,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: { id: "categoria-1", nome: "Serviços" },
+    },
+  };
+
+  let consultaAgendamentos: any;
+  let chamadasAgendamento = 0;
+
+  const db = {
+    transacao: {
+      findMany: async () => [],
+    },
+    agendamento: {
+      findMany: async (args: unknown) => {
+        chamadasAgendamento += 1;
+        if (chamadasAgendamento === 1) {
+          consultaAgendamentos = args;
+          return [agendamentoInativo];
+        }
+        return [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  // Comportamento atual: a consulta não filtra ativa e a função formata
+  // o registro inativo mesmo quando proximaExecucao > repetirAte.
+  assert.deepEqual(consultaAgendamentos.where, {
+    Transacao: { usuarioId: "usuario-1" },
+    proximaExecucao: { gte: dataInicio, lte: dataFim },
+  });
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].id, "agendamento-inativo");
+  assert.equal(resultado[0].dataLancamento, proximaExecucao);
+  assert.equal(resultado[0].pago, false);
+  assert.equal(resultado[0].origem, "agendamento");
+});
+
