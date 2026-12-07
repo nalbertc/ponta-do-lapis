@@ -58,21 +58,21 @@ export function calcularProximaExecucaoAgendamento(
 ): Date {
   switch (frequencia) {
     case "DIARIA":
-      return new Date(dataAtual.setDate(dataAtual.getDate() + 1));
+      return addDays(dataAtual, 1);
     case "SEMANAL":
-      return new Date(dataAtual.setDate(dataAtual.getDate() + 7));
+      return addWeeks(dataAtual, 1);
     case "QUINZENAL":
-      return new Date(dataAtual.setDate(dataAtual.getDate() + 14));
+      return addDays(dataAtual, 14);
     case "MENSAL":
-      return new Date(dataAtual.setMonth(dataAtual.getMonth() + 1));
+      return addMonths(dataAtual, 1);
     case "BIMESTRAL":
-      return new Date(dataAtual.setMonth(dataAtual.getMonth() + 2));
+      return addMonths(dataAtual, 2);
     case "TRIMESTRAL":
-      return new Date(dataAtual.setMonth(dataAtual.getMonth() + 3));
+      return addQuarters(dataAtual, 1);
     case "SEMESTRAL":
-      return new Date(dataAtual.setMonth(dataAtual.getMonth() + 6));
+      return addMonths(dataAtual, 6);
     case "ANUAL":
-      return new Date(dataAtual.setFullYear(dataAtual.getFullYear() + 1));
+      return addYears(dataAtual, 1);
     default:
       throw new Error("Frequência inválida");
   }
