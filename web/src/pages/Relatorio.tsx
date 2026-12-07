@@ -189,21 +189,25 @@ export function Relatorio() {
                     <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
                       <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                         setPeriodType("ano");
+                        setCurrentDate(new Date());
                         _setDataInicio(toLocalDateTimeString(startOfYear(new Date())));
                         _setDataFim(toLocalDateTimeString(endOfYear(new Date())));
                       }}>12m</button>
                       <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                         setPeriodType("mes");
+                        setCurrentDate(new Date());
                         _setDataInicio(toLocalDateTimeString(startOfMonth(new Date())));
                         _setDataFim(toLocalDateTimeString(endOfMonth(new Date())));
                       }}>30d</button>
                       <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                         setPeriodType("semana");
+                        setCurrentDate(new Date());
                         _setDataInicio(toLocalDateTimeString(startOfWeek(new Date())));
                         _setDataFim(toLocalDateTimeString(endOfWeek(new Date())));
                       }}>7d</button>
                       <button className="w-full flex items-center justify-center px-2" onClick={() => {
                         setPeriodType("dia");
+                        setCurrentDate(new Date());
                         _setDataInicio(toLocalDateTimeString(startOfDay(new Date())));
                         _setDataFim(toLocalDateTimeString(endOfDay(new Date())));
                       }}>24h</button>
