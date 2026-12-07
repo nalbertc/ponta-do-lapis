@@ -225,8 +225,8 @@ export function Transacoes() {
   };
 
   const handleNext = () => {
-    const start = new Date(dataInicio);
-    const end = new Date(dataFim);
+    const start = parseLocalDate(dataInicio);
+    const end = parseLocalDate(dataFim);
 
     switch (escolhaRadio) {
       case "dia":
