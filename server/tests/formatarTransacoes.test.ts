@@ -249,7 +249,7 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
 
 
 
-test("caracteriza transação sem categoria: campos ficam undefined apesar do contrato obrigatório", async () => {
+test("normaliza transação sem categoria para strings vazias", async () => {
   const dataInicio = new Date(2025, 3, 1, 0, 0, 0);
   const dataFim = new Date(2025, 3, 30, 23, 59, 59, 999);
   const dataLancamento = new Date(2025, 3, 12, 12, 0, 0);
@@ -286,6 +286,56 @@ test("caracteriza transação sem categoria: campos ficam undefined apesar do co
   );
 
   assert.equal(resultado.length, 1);
-  assert.equal(resultado[0].categoriaId, undefined);
-  assert.equal(resultado[0].categoria, undefined);
+  assert.equal(resultado[0].categoriaId, "");
+  assert.equal(resultado[0].categoria, "");
+});
+
+
+test("normaliza agendamento sem categoria para strings vazias", async () => {
+  const dataInicio = new Date(2025, 4, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 4, 31, 23, 59, 59, 999);
+  const primeiraExecucao = new Date(2025, 3, 1, 12, 0, 0);
+  const proximaExecucao = new Date(2025, 4, 1, 12, 0, 0);
+
+  const agendamento = {
+    id: "agendamento-sem-categoria",
+    frequencia: "MENSAL",
+    proximaExecucao,
+    repetirAte: null,
+    valor: 30,
+    pago: false,
+    pagarAte: null,
+    Transacao: {
+      id: "transacao-sem-categoria",
+      descricao: "Serviço recorrente",
+      tipo: "despesa",
+      valor: 30,
+      dataLancamento: primeiraExecucao,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: null,
+    },
+  };
+
+  let chamadasAgendamento = 0;
+  const db = {
+    transacao: { findMany: async () => [] },
+    agendamento: {
+      findMany: async () => {
+        chamadasAgendamento += 1;
+        return chamadasAgendamento === 1 ? [agendamento] : [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].categoriaId, "");
+  assert.equal(resultado[0].categoria, "");
 });
