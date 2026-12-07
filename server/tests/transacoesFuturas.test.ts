@@ -28,6 +28,7 @@ test("consulta transações futuras com início inclusivo e fim exclusivo", asyn
     "usuario-1",
     dataInicio,
     dataFim,
+    "UTC",
     db,
   );
 
@@ -117,6 +118,7 @@ test("não gera projeção cuja próxima ocorrência coincide com o fim exclusiv
     "usuario-1",
     dataInicio,
     dataFim,
+    "UTC",
     db,
   );
 
