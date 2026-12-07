@@ -124,6 +124,7 @@ test("consulta transações e agendamentos não pagos sem filtrar ativa", async 
     },
     select: {
       id: true,
+      descricao: true,
       tipo: true,
       valor: true,
       pago: true,
@@ -145,6 +146,7 @@ test("consulta transações e agendamentos não pagos sem filtrar ativa", async 
       pago: true,
       proximaExecucao: true,
       pagarAte: true,
+      Transacao: { select: { descricao: true } },
     },
   });
   assert.deepEqual(resultado.totalAberto, { quantidade: 0, valor: 0 });
