@@ -15,6 +15,7 @@ import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
 import { TransacaoFiltradas } from "../utils/types";
+import { toApiPeriod } from "../utils/datePeriod";
 import { toLocalDateTimeString } from "./Transacoes";
 
 interface IBalancoPeriodo {
@@ -69,8 +70,8 @@ export function Relatorio() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await api.get(`/relatorios?dataInicio=${dataInicio
-        }&dataFim=${dataFim}`)
+      const periodo = toApiPeriod(dataInicio, dataFim);
+      const { data } = await api.get("/relatorios", { params: periodo })
 
       setDashboard(data)
     })();
