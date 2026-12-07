@@ -15,6 +15,7 @@ export interface ITransacaoFormatada {
   tipo: TipoTransacao;
   valor: number;
   pago: boolean;
+  ativa?: boolean;
   pagarAte?: Date | null;
   categoriaId: string;
   categoria: string;
@@ -191,6 +192,7 @@ export async function getTransacoesPeriodo(
       tipo: ag.Transacao.tipo,
       valor: Number(ag.Transacao.valor),
       pago: ag.pago,
+      ativa: ag.ativa,
       categoriaId: ag.Transacao.Categoria?.id ?? "",
       categoria: ag.Transacao.Categoria?.nome ?? "",
       dataLancamento: ag.proximaExecucao,
