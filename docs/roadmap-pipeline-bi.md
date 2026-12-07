@@ -55,7 +55,7 @@ O trabalho deve produzir simultaneamente uma funcionalidade tecnicamente confiá
 - [x] 1.2. Revisar a expansão e o processamento de transações recorrentes/agendadas.
 - [ ] 1.3. Diferenciar transações realizadas, pendentes e futuras.
 - [ ] 1.4. Identificar e prevenir duplicidades entre transações originais e execuções agendadas.
-- [ ] 1.5. Padronizar os critérios para data de lançamento, vencimento e pagamento.
+- [x] 1.5. Padronizar os critérios para data de lançamento, vencimento e pagamento.
 - [ ] 1.6. Revisar o tratamento de transferências para evitar contabilização indevida.
 - [x] 1.7. Criar testes unitários para as regras de coleta e cenários extremos.
 - [x] 1.8. Verificar regressões nos cálculos e filtros utilizados pelo dashboard.
@@ -397,7 +397,10 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 - Testes automatizados para regras de recorrência, formatação, agendamentos pagos, categorias opcionais e limites temporais foram ampliados.
 - Contrato temporal dos filtros de Transações, Dashboard e Relatório padronizado: início inclusivo (`gte`) e fim exclusivo (`lt`), com datas interpretadas no fuso IANA do navegador.
 - O usuário confirmou que as validações locais após essas alterações ocorreram sem problemas.
-- **Pendência da etapa 1:** agrupamentos de séries históricas ainda usam o fuso local do servidor; consultas e projeções futuras ainda precisam ser alinhadas ao mesmo contrato. Portanto, a etapa permanece em andamento e não é considerada concluída.
+- Agrupamentos mensais/diários das séries históricas e do relatório agora recebem e aplicam o fuso IANA do navegador. A data experimental fixa `2025-12-20` foi preservada.
+- Consultas de transações, agendamentos e projeções futuras usam início inclusivo e fim exclusivo. O cálculo de vencimento de cartão também interpreta a data no fuso informado.
+- Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. **A execução desses novos testes e o build após as últimas alterações ainda estão pendentes.**
+- **Pendências da etapa 1:** revisar a separação entre realizados, pendentes e futuros (1.3), confirmar a prevenção de duplicidades em todos os fluxos (1.4) e revisar transferências na camada de coleta (1.6). Portanto, a etapa permanece em andamento.
 
 | Etapa | Status | Evidências/observações |
 |---|---|---|
