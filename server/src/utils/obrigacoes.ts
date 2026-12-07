@@ -11,6 +11,7 @@ export interface ObrigacaoEntrada {
   tipo: TipoTransacao;
   valor: number;
   pago: boolean;
+  ativa?: boolean;
   dataLancamento: Date;
   pagarAte?: Date | null;
   origem: OrigemObrigacao;
@@ -42,7 +43,8 @@ export function classificarObrigacao(
   if (
     obrigacao.tipo !== TipoTransacao.despesa ||
     obrigacao.pago ||
-    obrigacao.origem === "projecao"
+    obrigacao.origem === "projecao" ||
+    (obrigacao.origem === "agendamento" && obrigacao.ativa === false)
   ) {
     return null;
   }
@@ -129,11 +131,13 @@ export async function getResumoObrigacoesUsuario(
           tipo: TipoTransacao.despesa,
         },
         pago: false,
+        ativa: true,
       },
       select: {
         id: true,
         valor: true,
         pago: true,
+        ativa: true,
         proximaExecucao: true,
         Transacao: { select: { descricao: true } },
         pagarAte: true,
@@ -153,6 +157,7 @@ export async function getResumoObrigacoesUsuario(
       tipo: TipoTransacao.despesa,
       valor: Number(item.valor),
       pago: item.pago,
+      ativa: item.ativa,
       dataLancamento: item.proximaExecucao,
       pagarAte: item.pagarAte,
       origem: "agendamento" as const,
