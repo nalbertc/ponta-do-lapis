@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
+import { calcularProximaExecucaoAgendamento } from "../src/utils/calcularProximaExecucao";
 import {
   calcularDataPagamentoSimples,
   getTransacoesFuturasPeriodo,
@@ -78,8 +79,11 @@ test("consulta transações futuras com início inclusivo e fim exclusivo", asyn
 
 test("não gera projeção cuja próxima ocorrência coincide com o fim exclusivo", async () => {
   const dataInicio = new Date("2025-03-01T00:00:00.000Z");
-  const dataFim = new Date("2025-04-10T12:00:00.000Z");
   const proximaExecucao = new Date("2025-03-10T12:00:00.000Z");
+  const dataFim = calcularProximaExecucaoAgendamento(
+    "MENSAL",
+    proximaExecucao,
+  );
   const repetirAte = new Date("2025-05-10T12:00:00.000Z");
 
   const agendamento = {
