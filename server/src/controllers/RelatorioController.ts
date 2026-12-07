@@ -92,6 +92,7 @@ export default {
       const avanco = await processTransactions(
         transacoesFormatadas,
         usuario.id,
+        timeZone,
       );
 
       const dadosCategorias = agruparPorCategoria(
