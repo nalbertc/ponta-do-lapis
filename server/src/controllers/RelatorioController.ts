@@ -21,8 +21,8 @@ export default {
     try {
       const usuario = await getCurrentUser(req);
       const {
-        dataInicio = startOfMonth(new Date()),
-        dataFim = startOfMonth(addMonths(new Date(), 1)),
+        dataInicio = startOfMonth(new Date()).toISOString(),
+        dataFim = startOfMonth(addMonths(new Date(), 1)).toISOString(),
       } = createIntervaloReqQuery.parse(req.query);
 
       const inicioPeriodo = new Date(dataInicio);
