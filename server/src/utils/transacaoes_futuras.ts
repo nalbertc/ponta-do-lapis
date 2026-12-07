@@ -6,6 +6,7 @@ import {
   startOfYear,
 } from "date-fns";
 
+import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { prisma } from "../database";
 import { calcularProximaExecucaoAgendamento } from "./calcularProximaExecucao";
 
@@ -31,6 +32,7 @@ export async function getTransacoesFuturasPeriodo(
   usuarioId: string,
   dataInicio?: Date,
   dataFim?: Date,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
   db: typeof prisma = prisma,
 ): Promise<ITransacaoFormatada[]> {
   const now = new Date();
@@ -291,8 +293,7 @@ export function calcularDataPagamentoSimples(
     return null;
   }
 
-  const dataCompra = new Date(dataLancamento);
-  dataCompra.setHours(12, 0, 0, 0);
+  const dataCompra = toZonedTime(dataLancamento, timeZone);
 
   const diaCompra = dataCompra.getDate();
   const diaFechamento = conta.diaFechaFatura;
@@ -364,5 +365,5 @@ export function calcularDataPagamentoSimples(
     diaPagamento
   );
 
-  return dataPagamento;
+  return fromZonedTime(dataPagamento, timeZone);
 }
