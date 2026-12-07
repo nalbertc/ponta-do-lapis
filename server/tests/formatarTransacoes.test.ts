@@ -202,7 +202,7 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
     },
   };
 
-  let consultaAgendamentos: any;
+  let consultaAgendamentos: unknown;
   let chamadasAgendamento = 0;
 
   const db = {
@@ -230,9 +230,15 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
 
   // Comportamento atual: a consulta não filtra ativa e a função formata
   // o registro inativo mesmo quando proximaExecucao > repetirAte.
-  assert.deepEqual(consultaAgendamentos.where, {
-    Transacao: { usuarioId: "usuario-1" },
-    proximaExecucao: { gte: dataInicio, lte: dataFim },
+  assert.deepEqual(consultaAgendamentos, {
+    where: {
+      Transacao: { usuarioId: "usuario-1" },
+      proximaExecucao: { gte: dataInicio, lte: dataFim },
+    },
+    orderBy: { proximaExecucao: "asc" },
+    include: {
+      Transacao: { include: { Categoria: true } },
+    },
   });
   assert.equal(resultado.length, 1);
   assert.equal(resultado[0].id, "agendamento-inativo");
