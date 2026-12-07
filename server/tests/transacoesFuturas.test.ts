@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Repeticao, type PrismaClient } from "@prisma/client";
+import { Repeticao } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { calcularProximaExecucaoAgendamento } from "../src/utils/calcularProximaExecucao";
 import {
   calcularDataPagamentoSimples,
