@@ -178,7 +178,7 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
   const dataInicio = new Date(2025, 2, 1, 0, 0, 0);
   const dataFim = new Date(2025, 3, 1, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 0, 1, 12, 0, 0);
-  const repetirAte = new Date(2025, 2, 1, 0, 0, 0, 0);
+  const repetirAte = new Date(2025, 1, 28, 23, 59, 59, 999);
   const proximaExecucao = new Date(2025, 2, 1, 12, 0, 0);
 
   const agendamentoInativo = {
@@ -401,7 +401,7 @@ test("gera projeções somente após a próxima execução registrada e até rep
   const dataFim = new Date(2025, 6, 11, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 3, 10, 12, 0, 0);
   const proximaExecucao = new Date(2025, 4, 10, 12, 0, 0);
-  const repetirAte = new Date(2025, 6, 11, 0, 0, 0, 0);
+  const repetirAte = new Date(2025, 6, 10, 23, 59, 59, 999);
 
   const agendamento = {
     id: "agendamento-atual",
