@@ -35,8 +35,8 @@ function getEndOfSixMonthsFromNow(): Date {
 export default {
   async index(req: Request, res: Response) {
     const createIntervaloReqQuery = z.object({
-      dataInicio: z.string().optional(),
-      dataFim: z.string().optional(),
+      dataInicio: z.string().datetime({ offset: true }).optional(),
+      dataFim: z.string().datetime({ offset: true }).optional(),
     });
 
     try {
