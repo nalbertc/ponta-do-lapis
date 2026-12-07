@@ -162,6 +162,32 @@ export interface Rest {
   };
 }
 
+export interface GrupoObrigacoes {
+  quantidade: number;
+  valor: number;
+}
+
+export interface ObrigacaoClassificada {
+  id: string;
+  descricao?: string;
+  tipo: "despesa";
+  valor: number;
+  pago: false;
+  dataLancamento: string;
+  pagarAte?: string | null;
+  vencimento: string;
+  origem: "transacao" | "agendamento";
+  status: "futura" | "pendente" | "atrasada";
+}
+
+export interface ResumoObrigacoes {
+  futuras: GrupoObrigacoes;
+  pendentes: GrupoObrigacoes;
+  atrasadas: GrupoObrigacoes;
+  totalAberto: GrupoObrigacoes;
+  itens: ObrigacaoClassificada[];
+}
+
 export interface IDashboard {
   isf: number;
   avanco: {
@@ -178,6 +204,7 @@ export interface IDashboard {
       saldoAcumulado: number[];
     };
   };
+  obrigacoesPeriodo: ResumoObrigacoes;
   balancoPeriodo: {
     valorReceitas: number;
     valorReceitasFuturas: number;
