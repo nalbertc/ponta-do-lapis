@@ -14,7 +14,7 @@ import { useGlobal } from "../contexts/GlobalContext";
 import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
-import { TransacaoFiltradas } from "../utils/types";
+import { ResumoObrigacoes, TransacaoFiltradas } from "../utils/types";
 import { toApiPeriod } from "../utils/datePeriod";
 import { toLocalDateTimeString } from "./Transacoes";
 
@@ -38,6 +38,7 @@ export interface IRelatorio {
     };
   };
   balancoPeriodo: IBalancoPeriodo;
+  obrigacoes: ResumoObrigacoes;
 
 
   patrimonio: number;
@@ -177,6 +178,53 @@ export function Relatorio() {
                   </div>
                 ))
               }
+            </div>
+
+            <div className="bg-cardLigth dark:bg-cardDark rounded-lg px-4 py-3">
+              <Heading size="sm">Obrigações em aberto — visão geral</Heading>
+              <Text size="sm">Esta seção considera todas as despesas não pagas, independentemente do período da análise.</Text>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 py-3">
+                {([
+                  ["Futuras", relatorio?.obrigacoes?.futuras],
+                  ["Pendentes", relatorio?.obrigacoes?.pendentes],
+                  ["Atrasadas", relatorio?.obrigacoes?.atrasadas],
+                  ["Total em aberto", relatorio?.obrigacoes?.totalAberto],
+                ] as const).map(([titulo, grupo]) => (
+                  <div key={titulo} className="rounded-lg border border-slate-400/30 p-3">
+                    <Text>{titulo}</Text>
+                    <div className="font-bold text-lg">
+                      {new Intl.NumberFormat("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      }).format(grupo?.valor ?? 0)}
+                    </div>
+                    <Text size="sm">{grupo?.quantidade ?? 0} obrigação(ões)</Text>
+                  </div>
+                ))}
+              </div>
+              <div className="max-h-72 overflow-y-auto flex flex-col divide-y divide-slate-400/20">
+                {relatorio?.obrigacoes?.itens?.length ? relatorio.obrigacoes.itens.map((item) => (
+                  <div key={item.origem + item.id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                    <div>
+                      <Text className="font-medium">{item.descricao || "Despesa"}</Text>
+                      <Text size="sm">Vencimento: {dayjs(item.vencimento).format("DD/MM/YYYY")}</Text>
+                    </div>
+                    <div className="flex gap-3 items-center">
+                      <Text>{new Intl.NumberFormat("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      }).format(item.valor)}</Text>
+                      <span className={clsx("text-sm font-semibold", {
+                        "text-receita": item.status === "futura",
+                        "text-yellow-500": item.status === "pendente",
+                        "text-despesa": item.status === "atrasada",
+                      })}>
+                        {item.status === "futura" ? "Futura" : item.status === "pendente" ? "Pendente" : "Atrasada"}
+                      </span>
+                    </div>
+                  </div>
+                )) : <Text size="sm">Nenhuma obrigação em aberto.</Text>}
+              </div>
             </div>
 
             {/* avanço 12 messe  */}
