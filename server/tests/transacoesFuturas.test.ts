@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { PrismaClient } from "@prisma/client";
+import { Repeticao, type PrismaClient } from "@prisma/client";
 import { calcularProximaExecucaoAgendamento } from "../src/utils/calcularProximaExecucao";
 import {
   calcularDataPagamentoSimples,
@@ -81,7 +81,7 @@ test("não gera projeção cuja próxima ocorrência coincide com o fim exclusiv
   const dataInicio = new Date("2025-03-01T00:00:00.000Z");
   const proximaExecucao = new Date("2025-03-10T12:00:00.000Z");
   const dataFim = calcularProximaExecucaoAgendamento(
-    "MENSAL",
+    Repeticao.MENSAL,
     proximaExecucao,
   );
   const repetirAte = new Date("2025-05-10T12:00:00.000Z");
