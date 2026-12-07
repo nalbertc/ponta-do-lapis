@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { PrismaClient } from "@prisma/client";
+import { getTransacoesFuturasPeriodo } from "../src/utils/transacaoes_futuras";
+
+test("consulta transações futuras com início inclusivo e fim exclusivo", async () => {
+  const dataInicio = new Date("2025-03-01T00:00:00.000Z");
+  const dataFim = new Date("2025-04-01T00:00:00.000Z");
+  const consultasTransacoes: unknown[] = [];
+  const consultasAgendamentos: unknown[] = [];
+
+  const db = {
+    transacao: {
+      findMany: async (args: unknown) => {
+        consultasTransacoes.push(args);
+        return [];
+      },
+    },
+    agendamento: {
+      findMany: async (args: unknown) => {
+        consultasAgendamentos.push(args);
+        return [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesFuturasPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.deepEqual(consultasTransacoes[0], {
+    where: {
+      usuarioId: "usuario-1",
+      OR: [
+        { dataLancamento: { gte: dataInicio, lt: dataFim } },
+        { pagarAte: { gte: dataInicio, lt: dataFim } },
+      ],
+      pago: false,
+    },
+    include: {
+      Categoria: true,
+      Agendamentos: true,
+    },
+  });
+
+  assert.deepEqual(consultasAgendamentos[0], {
+    where: {
+      Transacao: { usuarioId: "usuario-1" },
+      OR: [{ proximaExecucao: { gte: dataInicio, lt: dataFim } }],
+      pago: false,
+    },
+    orderBy: { proximaExecucao: "asc" },
+    include: {
+      Transacao: { include: { Categoria: true } },
+    },
+  });
+
+  assert.deepEqual(consultasAgendamentos[1], {
+    where: {
+      Transacao: { usuarioId: "usuario-1" },
+      repetirAte: { gte: dataInicio },
+      proximaExecucao: { lt: dataFim },
+      proximoAgendamentoId: null,
+    },
+    include: {
+      Transacao: { include: { Categoria: true, Conta: true } },
+    },
+  });
+  assert.deepEqual(resultado, []);
+});
+
+test("não gera projeção cuja próxima ocorrência coincide com o fim exclusivo", async () => {
+  const dataInicio = new Date("2025-03-01T00:00:00.000Z");
+  const dataFim = new Date("2025-04-10T12:00:00.000Z");
+  const proximaExecucao = new Date("2025-03-10T12:00:00.000Z");
+  const repetirAte = new Date("2025-05-10T12:00:00.000Z");
+
+  const agendamento = {
+    id: "agendamento-1",
+    frequencia: "MENSAL",
+    proximaExecucao,
+    repetirAte,
+    valor: 80,
+    pago: false,
+    Transacao: {
+      id: "transacao-1",
+      descricao: "Assinatura",
+      tipo: "despesa",
+      valor: 80,
+      dataLancamento: new Date("2025-02-10T12:00:00.000Z"),
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: { id: "categoria-1", nome: "Serviços" },
+      Conta: {
+        ehCartao: false,
+        diaFechaFatura: null,
+        diaPagamentoCartao: null,
+      },
+    },
+  };
+
+  let chamadasAgendamento = 0;
+  const db = {
+    transacao: { findMany: async () => [] },
+    agendamento: {
+      findMany: async () => {
+        chamadasAgendamento += 1;
+        return chamadasAgendamento === 2 ? [agendamento] : [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesFuturasPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.deepEqual(resultado, []);
+});
