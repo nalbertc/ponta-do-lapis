@@ -26,7 +26,7 @@ import { useGlobal } from "../contexts/GlobalContext";
 import { api } from "../services/api";
 import { date, filtroTransacoes, getUltimos30Dias } from "../utils/pageTransaction";
 import { Transacao, TransacaoFiltradas } from "../utils/types";
-import { toApiPeriod } from "../utils/datePeriod";
+import { parseLocalDate, toApiPeriod } from "../utils/datePeriod";
 import { PeriodType } from "./Dashboard";
 
 export interface TransacoesResponse {
@@ -108,7 +108,7 @@ export function Transacoes() {
     }
 
     const trnsasoesFiltradas = filtroTransacoes({
-      transacoes: transactions, dataFim: new Date(dataFim), dataInicio: new Date(dataInicio), tipoTransacao: escolhaTransacao === "0" ? undefined : escolhaTransacao,
+      transacoes: transactions, dataFim: parseLocalDate(dataFim), dataInicio: parseLocalDate(dataInicio), tipoTransacao: escolhaTransacao === "0" ? undefined : escolhaTransacao,
       categoria: escolhaCategoria === "0" ? undefined : escolhaCategoria,
       conta: escolhaConta === "0" ? undefined : escolhaConta
     })
@@ -188,8 +188,8 @@ export function Transacoes() {
   const [currentDate, setCurrentDate] = useState(new Date());
 
   const handlePrevious = () => {
-    const start = new Date(dataInicio);
-    const end = new Date(dataFim);
+    const start = parseLocalDate(dataInicio);
+    const end = parseLocalDate(dataFim);
 
     switch (escolhaRadio) {
       case "dia":
