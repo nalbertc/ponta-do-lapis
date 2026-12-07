@@ -215,7 +215,7 @@ export async function getTransacoesFuturasPeriodo(
   // -----------------------------------------------------
   // 🔹 3. PROJEÇÕES FUTURAS
   // -----------------------------------------------------
-  const projecoes = await prisma.agendamento.findMany({
+  const projecoes = await db.agendamento.findMany({
     where: {
       Transacao: { usuarioId },
       repetirAte: { gte: dataInicio },
@@ -244,7 +244,7 @@ export async function getTransacoesFuturasPeriodo(
       ag.frequencia
     );
 
-    while (dataExecucao <= repetirAte && dataExecucao <= dataFim!) {
+    while (dataExecucao <= repetirAte && dataExecucao < dataFim!) {
       if (dataExecucao >= dataInicio!) {
         const numeroParcela = calcularNumeroParcela(
           ag.id,
