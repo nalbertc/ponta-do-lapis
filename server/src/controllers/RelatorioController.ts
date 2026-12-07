@@ -4,6 +4,7 @@ import { Request, Response } from "express";
 import z from "zod";
 import { prisma } from "../database";
 import { getTransacoesPeriodo } from "../utils/formatar_transacaoes";
+import { getResumoObrigacoesUsuario } from "../utils/obrigacoes";
 import { getCurrentUser } from "../utils/getUser";
 import {
   agruparPorCategoria,
@@ -101,10 +102,15 @@ export default {
       );
 
       const patrimonio = calcularBalanco(contas);
+      const obrigacoes = await getResumoObrigacoesUsuario(
+        usuario.id,
+        timeZone,
+      );
 
       return res.status(200).json({
         avanco,
         balancoPeriodo,
+        obrigacoes,
         periodosAnteriores,
         transacoesPeriodosAnteriores,
         patrimonio,
