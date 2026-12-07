@@ -78,3 +78,98 @@ test("busca e formata transações do usuário dentro do intervalo informado", a
     origem: "transacao",
   });
 });
+
+
+test("retorna agendamentos pagos e não pagos preservando o status", async () => {
+  const dataInicio = new Date(2025, 1, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 1, 28, 23, 59, 59, 999);
+  const primeiraExecucao = new Date(2025, 0, 1, 12, 0, 0);
+  const proximaExecucao = new Date(2025, 1, 1, 12, 0, 0);
+
+  const agendamentos = [
+    {
+      id: "agendamento-pago",
+      frequencia: "MENSAL",
+      proximaExecucao,
+      valor: 80,
+      repetirAte: null,
+      pago: true,
+      pagarAte: null,
+      Transacao: {
+        id: "transacao-paga",
+        descricao: "Mensalidade",
+        tipo: "despesa",
+        valor: 80,
+        dataLancamento: primeiraExecucao,
+        usuarioId: "usuario-1",
+        contaId: "conta-1",
+        Categoria: { id: "categoria-1", nome: "Serviços" },
+      },
+    },
+    {
+      id: "agendamento-nao-pago",
+      frequencia: "MENSAL",
+      proximaExecucao,
+      valor: 80,
+      repetirAte: null,
+      pago: false,
+      pagarAte: null,
+      Transacao: {
+        id: "transacao-nao-paga",
+        descricao: "Mensalidade",
+        tipo: "despesa",
+        valor: 80,
+        dataLancamento: primeiraExecucao,
+        usuarioId: "usuario-1",
+        contaId: "conta-1",
+        Categoria: { id: "categoria-1", nome: "Serviços" },
+      },
+    },
+  ];
+
+  let consultaAgendamentos: unknown;
+  let chamadasAgendamento = 0;
+
+  const db = {
+    transacao: {
+      findMany: async () => [],
+    },
+    agendamento: {
+      findMany: async (args: unknown) => {
+        chamadasAgendamento += 1;
+        if (chamadasAgendamento === 1) {
+          consultaAgendamentos = args;
+          return agendamentos;
+        }
+        return [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.deepEqual(consultaAgendamentos, {
+    where: {
+      Transacao: { usuarioId: "usuario-1" },
+      proximaExecucao: { gte: dataInicio, lte: dataFim },
+    },
+    orderBy: { proximaExecucao: "asc" },
+    include: {
+      Transacao: { include: { Categoria: true } },
+    },
+  });
+
+  assert.equal(resultado.length, 2);
+  assert.deepEqual(
+    resultado.map(({ id, pago, origem }) => ({ id, pago, origem })),
+    [
+      { id: "agendamento-pago", pago: true, origem: "agendamento" },
+      { id: "agendamento-nao-pago", pago: false, origem: "agendamento" },
+    ],
+  );
+});
