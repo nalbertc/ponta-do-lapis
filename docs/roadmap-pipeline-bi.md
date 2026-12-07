@@ -399,7 +399,7 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 - O usuário confirmou que as validações locais após essas alterações ocorreram sem problemas.
 - Agrupamentos mensais/diários das séries históricas e do relatório agora recebem e aplicam o fuso IANA do navegador. A data experimental fixa `2025-12-20` foi preservada.
 - Consultas de transações, agendamentos e projeções futuras usam início inclusivo e fim exclusivo. O cálculo de vencimento de cartão também interpreta a data no fuso informado.
-- Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. **A execução desses novos testes e o build após as últimas alterações ainda estão pendentes.**
+- Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. Os novos testes já foram incluídos no script `npm test`; **a execução da suíte e a verificação de tipos/build após as últimas alterações ainda estão pendentes.**
 - **Pendências da etapa 1:** revisar a separação entre realizados, pendentes e futuros (1.3), confirmar a prevenção de duplicidades em todos os fluxos (1.4) e revisar transferências na camada de coleta (1.6). Portanto, a etapa permanece em andamento.
 
 | Etapa | Status | Evidências/observações |
