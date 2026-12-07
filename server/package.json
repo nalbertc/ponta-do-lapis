@@ -8,7 +8,7 @@
     "vercel-build": "prisma generate && prisma db push && prisma db seed",
     "start": "ts-node src/server.js",
     "mock": "ts-node prisma/mock.ts",
-    "test": "ts-node tests/calcularProximaExecucao.test.ts"
+    "test": "ts-node tests/calcularProximaExecucao.test.ts && ts-node tests/formatarTransacoes.test.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
