@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { PrismaClient } from "@prisma/client";
+import {
+  getResumoObrigacoesUsuario,
+  resumirObrigacoes,
+  type ObrigacaoEntrada,
+} from "../src/utils/obrigacoes";
+
+test("classifica obrigações considerando o dia local inteiro como prazo", () => {
+  const referencia = new Date("2026-12-08T02:30:00.000Z");
+  const obrigacoes: ObrigacaoEntrada[] = [
+    {
+      id: "vence-hoje",
+      tipo: "despesa",
+      valor: 100,
+      pago: false,
+      dataLancamento: new Date("2026-12-01T12:00:00.000Z"),
+      pagarAte: new Date("2026-12-08T04:00:00.000Z"),
+      origem: "transacao",
+    },
+    {
+      id: "atrasada",
+      tipo: "despesa",
+      valor: 50,
+      pago: false,
+      dataLancamento: new Date("2026-11-01T12:00:00.000Z"),
+      pagarAte: new Date("2026-12-07T04:00:00.000Z"),
+      origem: "transacao",
+    },
+    {
+      id: "futura",
+      tipo: "despesa",
+      valor: 75,
+      pago: false,
+      dataLancamento: new Date("2026-12-09T04:30:00.000Z"),
+      pagarAte: null,
+      origem: "agendamento",
+    },
+  ];
+
+  const resumo = resumirObrigacoes(obrigacoes, referencia, "America/Sao_Paulo");
+
+  assert.deepEqual(resumo.pendentes, { quantidade: 1, valor: 100 });
+  assert.deepEqual(resumo.atrasadas, { quantidade: 1, valor: 50 });
+  assert.deepEqual(resumo.futuras, { quantidade: 1, valor: 75 });
+  assert.deepEqual(resumo.totalAberto, { quantidade: 3, valor: 225 });
+});
+
+test("usa dataLancamento como vencimento quando pagarAte é nulo", () => {
+  const referencia = new Date("2026-12-08T15:00:00.000Z");
+  const resumo = resumirObrigacoes(
+    [
+      {
+        id: "sem-vencimento",
+        tipo: "despesa",
+        valor: 42,
+        pago: false,
+        dataLancamento: new Date("2026-12-08T12:00:00.000Z"),
+        pagarAte: null,
+        origem: "transacao",
+      },
+    ],
+    referencia,
+    "UTC",
+  );
+
+  assert.equal(resumo.pendentes.quantidade, 1);
+  assert.equal(resumo.atrasadas.quantidade, 0);
+});
+
+test("ignora receitas, transferências, registros pagos e projeções", () => {
+  const base = {
+    valor: 20,
+    pago: false,
+    dataLancamento: new Date("2026-12-01T12:00:00.000Z"),
+    pagarAte: null,
+  };
+  const resumo = resumirObrigacoes(
+    [
+      { ...base, id: "receita", tipo: "receita", origem: "transacao" },
+      { ...base, id: "transferencia", tipo: "transferencia", origem: "transacao" },
+      { ...base, id: "paga", tipo: "despesa", pago: true, origem: "transacao" },
+      { ...base, id: "projecao", tipo: "despesa", origem: "projecao" },
+    ] as ObrigacaoEntrada[],
+    new Date("2026-12-08T12:00:00.000Z"),
+    "UTC",
+  );
+
+  assert.deepEqual(resumo.totalAberto, { quantidade: 0, valor: 0 });
+  assert.equal(resumo.itens.length, 0);
+});
+
+test("consulta transações e agendamentos não pagos sem filtrar ativa", async () => {
+  const consultas: { transacao?: unknown; agendamento?: unknown } = {};
+  const db = {
+    transacao: {
+      findMany: async (args: unknown) => {
+        consultas.transacao = args;
+        return [];
+      },
+    },
+    agendamento: {
+      findMany: async (args: unknown) => {
+        consultas.agendamento = args;
+        return [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const referencia = new Date("2026-12-08T12:00:00.000Z");
+  const resultado = await getResumoObrigacoesUsuario(
+    "usuario-1",
+    "UTC",
+    referencia,
+    db,
+  );
+
+  assert.deepEqual(consultas.transacao, {
+    where: {
+      usuarioId: "usuario-1",
+      tipo: "despesa",
+      pago: false,
+    },
+    select: {
+      id: true,
+      tipo: true,
+      valor: true,
+      pago: true,
+      dataLancamento: true,
+      pagarAte: true,
+    },
+  });
+  assert.deepEqual(consultas.agendamento, {
+    where: {
+      Transacao: {
+        usuarioId: "usuario-1",
+        tipo: "despesa",
+      },
+      pago: false,
+    },
+    select: {
+      id: true,
+      valor: true,
+      pago: true,
+      proximaExecucao: true,
+      pagarAte: true,
+    },
+  });
+  assert.deepEqual(resultado.totalAberto, { quantidade: 0, valor: 0 });
+});
