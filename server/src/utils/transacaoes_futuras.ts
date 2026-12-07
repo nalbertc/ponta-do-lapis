@@ -64,7 +64,7 @@ export async function getTransacoesFuturasPeriodo(
       case "QUINZENAL":
         // Para quinzenal, calculamos a diferença em dias e dividimos por 15
         const dias = differenceInDays(dataExecucao, dataPrimeiraParcela);
-        return Math.floor(dias / 15) + 1;
+        return Math.floor(dias / 14) + 1;
 
       case "MENSAL":
         diferenca = differenceInMonths(dataExecucao, dataPrimeiraParcela);
