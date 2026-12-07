@@ -91,7 +91,7 @@ test("ignora receitas, transferências, registros pagos e projeções", () => {
   assert.equal(resumo.itens.length, 0);
 });
 
-test("consulta transações e agendamentos não pagos sem filtrar ativa", async () => {
+test("consulta transações e apenas agendamentos ativos não pagos", async () => {
   const consultas: { transacao?: unknown; agendamento?: unknown } = {};
   const db = {
     transacao: {
@@ -144,6 +144,7 @@ test("consulta transações e agendamentos não pagos sem filtrar ativa", async 
       id: true,
       valor: true,
       pago: true,
+      ativa: true,
       proximaExecucao: true,
       pagarAte: true,
       Transacao: { select: { descricao: true } },
