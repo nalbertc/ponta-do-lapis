@@ -5,7 +5,7 @@ import { getTransacoesPeriodo } from "../src/utils/formatar_transacaoes";
 
 test("busca e formata transações do usuário dentro do intervalo informado", async () => {
   const dataInicio = new Date(2025, 0, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 0, 31, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 1, 1, 0, 0, 0, 0);
   const dataLancamento = new Date(2025, 0, 15, 12, 0, 0);
 
   let consultaTransacoes: unknown;
@@ -82,7 +82,7 @@ test("busca e formata transações do usuário dentro do intervalo informado", a
 
 test("retorna agendamentos pagos e não pagos preservando o status", async () => {
   const dataInicio = new Date(2025, 1, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 1, 28, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 2, 1, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 0, 1, 12, 0, 0);
   const proximaExecucao = new Date(2025, 1, 1, 12, 0, 0);
 
@@ -176,9 +176,9 @@ test("retorna agendamentos pagos e não pagos preservando o status", async () =>
 
 test("caracteriza o retorno de agendamento inativo cuja próxima execução ultrapassa repetirAte", async () => {
   const dataInicio = new Date(2025, 2, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 2, 31, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 3, 1, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 0, 1, 12, 0, 0);
-  const repetirAte = new Date(2025, 1, 28, 23, 59, 59, 999);
+  const repetirAte = new Date(2025, 2, 1, 0, 0, 0, 0);
   const proximaExecucao = new Date(2025, 2, 1, 12, 0, 0);
 
   const agendamentoInativo = {
@@ -251,7 +251,7 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
 
 test("normaliza transação sem categoria para strings vazias", async () => {
   const dataInicio = new Date(2025, 3, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 3, 30, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 4, 1, 0, 0, 0, 0);
   const dataLancamento = new Date(2025, 3, 12, 12, 0, 0);
 
   const transacaoSemCategoria = {
@@ -293,7 +293,7 @@ test("normaliza transação sem categoria para strings vazias", async () => {
 
 test("normaliza agendamento sem categoria para strings vazias", async () => {
   const dataInicio = new Date(2025, 4, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 4, 31, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 5, 1, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 3, 1, 12, 0, 0);
   const proximaExecucao = new Date(2025, 4, 1, 12, 0, 0);
 
@@ -343,7 +343,7 @@ test("normaliza agendamento sem categoria para strings vazias", async () => {
 
 test("normaliza projeção sem categoria para strings vazias", async () => {
   const dataInicio = new Date(2025, 5, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 5, 30, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 6, 1, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 3, 1, 12, 0, 0);
   const proximaExecucao = new Date(2025, 4, 1, 12, 0, 0);
   const repetirAte = new Date(2025, 6, 1, 12, 0, 0);
@@ -398,10 +398,10 @@ test("normaliza projeção sem categoria para strings vazias", async () => {
 
 test("gera projeções somente após a próxima execução registrada e até repetirAte", async () => {
   const dataInicio = new Date(2025, 4, 1, 0, 0, 0);
-  const dataFim = new Date(2025, 6, 10, 23, 59, 59, 999);
+  const dataFim = new Date(2025, 6, 11, 0, 0, 0, 0);
   const primeiraExecucao = new Date(2025, 3, 10, 12, 0, 0);
   const proximaExecucao = new Date(2025, 4, 10, 12, 0, 0);
-  const repetirAte = new Date(2025, 6, 10, 23, 59, 59, 999);
+  const repetirAte = new Date(2025, 6, 11, 0, 0, 0, 0);
 
   const agendamento = {
     id: "agendamento-atual",
