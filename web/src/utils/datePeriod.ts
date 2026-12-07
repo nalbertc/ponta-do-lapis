@@ -9,7 +9,15 @@ export function parseLocalDate(value: string): Date {
 
   if (dateOnly) {
     const [, year, month, day] = dateOnly;
-    return new Date(Number(year), Number(month) - 1, Number(day));
+    const parsed = new Date(Number(year), Number(month) - 1, Number(day));
+    if (
+      parsed.getFullYear() !== Number(year) ||
+      parsed.getMonth() !== Number(month) - 1 ||
+      parsed.getDate() !== Number(day)
+    ) {
+      throw new Error("Período contém uma data inválida.");
+    }
+    return parsed;
   }
 
   const date = new Date(value);
