@@ -395,3 +395,89 @@ test("normaliza projeção sem categoria para strings vazias", async () => {
   assert.equal(resultado[0].categoriaId, "");
   assert.equal(resultado[0].categoria, "");
 });
+
+test("gera projeções somente após a próxima execução registrada e até repetirAte", async () => {
+  const dataInicio = new Date(2025, 4, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 6, 10, 23, 59, 59, 999);
+  const primeiraExecucao = new Date(2025, 3, 10, 12, 0, 0);
+  const proximaExecucao = new Date(2025, 4, 10, 12, 0, 0);
+  const repetirAte = new Date(2025, 6, 10, 23, 59, 59, 999);
+
+  const agendamento = {
+    id: "agendamento-atual",
+    frequencia: "MENSAL",
+    proximaExecucao,
+    repetirAte,
+    proximoAgendamentoId: null,
+    valor: 65,
+    pago: false,
+    pagarAte: null,
+    Transacao: {
+      id: "transacao-recorrente",
+      descricao: "Assinatura mensal",
+      tipo: "despesa",
+      valor: 65,
+      dataLancamento: primeiraExecucao,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: { id: "categoria-1", nome: "Serviços" },
+      Conta: {
+        ehCartao: false,
+        diaFechaFatura: null,
+        diaPagamentoCartao: null,
+      },
+    },
+  };
+
+  let chamadasAgendamento = 0;
+  let consultaProjecoes: unknown;
+  const db = {
+    transacao: { findMany: async () => [] },
+    agendamento: {
+      findMany: async (args: unknown) => {
+        chamadasAgendamento += 1;
+        if (chamadasAgendamento === 1) return [agendamento];
+        consultaProjecoes = args;
+        return [agendamento];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.deepEqual(consultaProjecoes, {
+    where: {
+      Transacao: { usuarioId: "usuario-1" },
+      repetirAte: { gte: dataInicio },
+      proximaExecucao: { lte: dataFim },
+      proximoAgendamentoId: null,
+    },
+    include: {
+      Transacao: { include: { Categoria: true, Conta: true } },
+    },
+  });
+
+  assert.equal(resultado.length, 3);
+  assert.deepEqual(
+    resultado.map(({ origem, dataLancamento }) => ({
+      origem,
+      dataLancamento,
+    })),
+    [
+      { origem: "agendamento", dataLancamento: proximaExecucao },
+      { origem: "projecao", dataLancamento: new Date(2025, 5, 10, 12, 0, 0) },
+      { origem: "projecao", dataLancamento: new Date(2025, 6, 10, 12, 0, 0) },
+    ],
+  );
+
+  assert.equal(
+    new Set(resultado.map(({ id }) => id)).size,
+    resultado.length,
+  );
+});
+
