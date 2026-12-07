@@ -51,14 +51,14 @@ O trabalho deve produzir simultaneamente uma funcionalidade tecnicamente confiá
 
 #### Atividades
 
-- [ ] 1.1. Revisar `getTransacoesPeriodo` e as consultas Prisma relacionadas.
-- [ ] 1.2. Revisar a expansão e o processamento de transações recorrentes/agendadas.
+- [x] 1.1. Revisar `getTransacoesPeriodo` e as consultas Prisma relacionadas.
+- [x] 1.2. Revisar a expansão e o processamento de transações recorrentes/agendadas.
 - [ ] 1.3. Diferenciar transações realizadas, pendentes e futuras.
 - [ ] 1.4. Identificar e prevenir duplicidades entre transações originais e execuções agendadas.
 - [ ] 1.5. Padronizar os critérios para data de lançamento, vencimento e pagamento.
 - [ ] 1.6. Revisar o tratamento de transferências para evitar contabilização indevida.
-- [ ] 1.7. Criar testes unitários para as regras de coleta e cenários extremos.
-- [ ] 1.8. Verificar regressões nos cálculos e filtros utilizados pelo dashboard.
+- [x] 1.7. Criar testes unitários para as regras de coleta e cenários extremos.
+- [x] 1.8. Verificar regressões nos cálculos e filtros utilizados pelo dashboard.
 
 #### Entregáveis
 
@@ -391,9 +391,17 @@ Sequência de trabalho:
 
 Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 
+### Atualização — 07/12/2026
+
+- Revisão de `getTransacoesPeriodo` e da expansão de recorrências/agendamentos realizada.
+- Testes automatizados para regras de recorrência, formatação, agendamentos pagos, categorias opcionais e limites temporais foram ampliados.
+- Contrato temporal dos filtros de Transações, Dashboard e Relatório padronizado: início inclusivo (`gte`) e fim exclusivo (`lt`), com datas interpretadas no fuso IANA do navegador.
+- O usuário confirmou que as validações locais após essas alterações ocorreram sem problemas.
+- **Pendência da etapa 1:** agrupamentos de séries históricas ainda usam o fuso local do servidor; consultas e projeções futuras ainda precisam ser alinhadas ao mesmo contrato. Portanto, a etapa permanece em andamento e não é considerada concluída.
+
 | Etapa | Status | Evidências/observações |
 |---|---|---|
-| 1. Estabilização da coleta | Não iniciada | A preencher durante a execução |
+| 1. Estabilização da coleta | Em andamento | Consultas e recorrências revisadas; testes unitários existentes/ampliados; regressões verificadas pelo usuário. Padronização temporal aplicada aos filtros de Transações, Dashboard e Relatório, mas ainda falta alinhar agrupamentos históricos e projeções futuras. |
 | 2. Estrutura de dados BI | Não iniciada | A preencher durante a execução |
 | 3. Contrato Node–Python | Não iniciada | A preencher durante a execução |
 | 4. Processamento Python | Não iniciada | A preencher durante a execução |
