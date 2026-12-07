@@ -354,6 +354,7 @@ export const processTransactions = async (
 const despesasFuturas6Meses = async (
   transacoesMes: ITransacaoFormatada[],
   usuarioID: string,
+  timeZone = "UTC",
 ) => {
   const sortedTransactions = transacoesMes?.sort(
     (a, b) =>
@@ -367,6 +368,7 @@ const despesasFuturas6Meses = async (
     const month = formatarDataCustom(
       transaction.pagarAte ? transaction.pagarAte : transaction.dataLancamento,
       "MES YYYY",
+      timeZone,
     );
 
     if (!monthlyData.has(month)) {
@@ -581,7 +583,7 @@ export async function calcularISF(
       fimPeriodo,
     );
 
-    const avanco = await despesasFuturas6Meses(transacoes, usuarioId);
+    const avanco = await despesasFuturas6Meses(transacoes, usuarioId, timeZone);
 
     const totalReceitasAgendadas = avanco.meses.receitas.reduce(
       (acumulador, numero) => acumulador + numero,
