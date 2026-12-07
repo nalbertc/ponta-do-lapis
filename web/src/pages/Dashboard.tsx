@@ -29,6 +29,7 @@ import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
 import { IDashboard } from "../utils/types";
+import { toApiPeriod } from "../utils/datePeriod";
 import { AccountIcon } from "./Contas";
 import { toLocalDateTimeString } from "./Transacoes";
 
@@ -51,8 +52,8 @@ export function Dashboard() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await api.get(`/dashboard?dataInicio=${dataInicio
-        }&dataFim=${dataFim}`)
+      const periodo = toApiPeriod(dataInicio, dataFim);
+      const { data } = await api.get("/dashboard", { params: periodo })
 
       setDashboard(data)
     })();
@@ -187,23 +188,23 @@ export function Dashboard() {
                   <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("ano")
-                      _setDataInicio(startOfYear(new Date()).toISOString())
-                      _setDataFim(endOfYear(new Date()).toISOString())
+                      _setDataInicio(toLocalDateTimeString(startOfYear(new Date())))
+                      _setDataFim(toLocalDateTimeString(endOfYear(new Date())))
                     }}>12m</button>
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("mes")
-                      _setDataInicio(startOfMonth(new Date()).toISOString())
-                      _setDataFim(endOfMonth(new Date()).toISOString())
+                      _setDataInicio(toLocalDateTimeString(startOfMonth(new Date())))
+                      _setDataFim(toLocalDateTimeString(endOfMonth(new Date())))
                     }}>30d</button>
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("semana")
-                      _setDataInicio(startOfWeek(new Date()).toISOString())
-                      _setDataFim(endOfWeek(new Date()).toISOString())
+                      _setDataInicio(toLocalDateTimeString(startOfWeek(new Date())))
+                      _setDataFim(toLocalDateTimeString(endOfWeek(new Date())))
                     }}>7d</button>
                     <button className="w-full flex items-center justify-center px-2" onClick={() => {
                       setPeriodType("dia")
-                      _setDataInicio(startOfDay(new Date()).toISOString())
-                      _setDataFim(endOfDay(new Date()).toISOString())
+                      _setDataInicio(toLocalDateTimeString(startOfDay(new Date())))
+                      _setDataFim(toLocalDateTimeString(endOfDay(new Date())))
                     }}>24h</button>
 
                     <button className="w-full flex items-center justify-center border-l px-2" onClick={() => {
