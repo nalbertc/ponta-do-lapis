@@ -247,3 +247,45 @@ test("caracteriza o retorno de agendamento inativo cuja próxima execução ultr
   assert.equal(resultado[0].origem, "agendamento");
 });
 
+
+
+test("caracteriza transação sem categoria: campos ficam undefined apesar do contrato obrigatório", async () => {
+  const dataInicio = new Date(2025, 3, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 3, 30, 23, 59, 59, 999);
+  const dataLancamento = new Date(2025, 3, 12, 12, 0, 0);
+
+  const transacaoSemCategoria = {
+    id: "transacao-sem-categoria",
+    descricao: "Movimentação sem classificação",
+    tipo: "despesa",
+    valor: 42,
+    pago: true,
+    dataLancamento,
+    pagarAte: null,
+    usuarioId: "usuario-1",
+    contaId: "conta-1",
+    contaDestinoId: null,
+    Categoria: null,
+    Agendamentos: [],
+  };
+
+  const db = {
+    transacao: {
+      findMany: async () => [transacaoSemCategoria],
+    },
+    agendamento: {
+      findMany: async () => [],
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].categoriaId, undefined);
+  assert.equal(resultado[0].categoria, undefined);
+});
