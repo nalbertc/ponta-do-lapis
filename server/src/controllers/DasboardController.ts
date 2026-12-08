@@ -11,6 +11,7 @@ import {
 import { getCurrentUser } from "../utils/getUser";
 import { getTransacoesFuturasPeriodo } from "../utils/transacaoes_futuras";
 import { resumirObrigacoes } from "../utils/obrigacoes";
+import { classificarEstadoFinanceiro } from "../utils/estadoFinanceiro";
 
 function getStartOfLastSixMonths(timeZone: string): Date {
   const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
@@ -100,7 +101,7 @@ export default {
         },
       });
 
-      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas);
+      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas, new Date(), timeZone);
       const obrigacoesPeriodo = resumirObrigacoes(
         transacoesFormatadas,
         new Date(),
@@ -191,10 +192,10 @@ export function agruparPorCategoria(
   transacoes.forEach((transacao) => {
     const { categoriaId, categoria, valor, tipo } = transacao;
 
-    // Transferências movimentam valores entre contas, não são receitas/despesas.
+    const classificacao = classificarEstadoFinanceiro(transacao);
     if (
-      tipo === "transferencia" ||
-      (transacao.origem === "agendamento" && transacao.ativa === false)
+      classificacao.estado === "transferencia" ||
+      classificacao.estado === "inativa"
     ) return;
 
     if (!categoriasMap.has(categoriaId)) {
@@ -216,35 +217,42 @@ export function agruparPorCategoria(
   return Array.from(categoriasMap.values());
 }
 
-export function calcularValorTransacoes(transacoes: ITransacaoFormatada[]) {
-  const transacoesAnaliticas = transacoes.filter(
-    (transacao) =>
-      !(transacao.origem === "agendamento" && transacao.ativa === false),
-  );
+export function calcularValorTransacoes(
+  transacoes: ITransacaoFormatada[],
+  referencia = new Date(),
+  timeZone = "UTC",
+) {
+  const transacoesAnaliticas = transacoes.filter((transacao) => {
+    const { estado } = classificarEstadoFinanceiro(
+      transacao,
+      referencia,
+      timeZone,
+    );
+    return estado !== "transferencia" && estado !== "inativa";
+  });
 
-  const valorReceitas = transacoesAnaliticas
-    ?.filter(
-      (transacao) => transacao.tipo === "receita" && transacao.pago === true,
-    )
-    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
+  const somar = (
+    tipo: "receita" | "despesa",
+    realizada: boolean,
+  ) =>
+    transacoesAnaliticas
+      .filter((transacao) => {
+        if (transacao.tipo !== tipo) return false;
+        const { estado } = classificarEstadoFinanceiro(
+          transacao,
+          referencia,
+          timeZone,
+        );
+        return realizada
+          ? estado === "realizada"
+          : estado !== "realizada";
+      })
+      .reduce((total, transacao) => total + Number(transacao.valor), 0);
 
-  const valorDespesas = transacoesAnaliticas
-    ?.filter(
-      (transacao) => transacao.tipo === "despesa" && transacao.pago === true,
-    )
-    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
-
-  const valorReceitasFuturas = transacoesAnaliticas
-    ?.filter(
-      (transacao) => transacao.tipo === "receita" && transacao.pago === false,
-    )
-    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
-
-  const valorDespesasFuturas = transacoesAnaliticas
-    ?.filter(
-      (transacao) => transacao.tipo === "despesa" && transacao.pago === false,
-    )
-    ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
+  const valorReceitas = somar("receita", true);
+  const valorReceitasFuturas = somar("receita", false);
+  const valorDespesas = somar("despesa", true);
+  const valorDespesasFuturas = somar("despesa", false);
 
   return {
     valorReceitas,
@@ -513,7 +521,7 @@ export async function calcularISF(
     inicioProximoMes,
   );
 
-  const balanco = calcularValorTransacoes(transacoes);
+  const balanco = calcularValorTransacoes(transacoes, new Date(), timeZone);
 
   function calcularIMR(valor: {
     valorReceitas: number;
