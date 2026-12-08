@@ -53,7 +53,7 @@ O trabalho deve produzir simultaneamente uma funcionalidade tecnicamente confiá
 
 - [x] 1.1. Revisar `getTransacoesPeriodo` e as consultas Prisma relacionadas.
 - [x] 1.2. Revisar a expansão e o processamento de transações recorrentes/agendadas.
-- [ ] 1.3. Consolidar uma classificação única dos estados financeiros. **Implementação realizada, validação pendente:** o helper `server/src/utils/estadoFinanceiro.ts` classifica registros como `realizada`, `futura`, `pendente`, `atrasada`, `nao_realizada`, `projecao`, `transferencia` ou `inativa`; é reutilizado pelos agregadores, séries temporais e classificação de obrigações. A classificação é calculada em tempo de consulta, não persistida nem adicionada ao objeto bruto retornado pela API. Os testes específicos foram adicionados, mas ainda não foram executados após esta alteração.
+- [x] 1.3. Consolidar uma classificação única dos estados financeiros. **Implementação e validação concluídas:** o helper `server/src/utils/estadoFinanceiro.ts` classifica registros como `realizada`, `futura`, `pendente`, `atrasada`, `nao_realizada`, `projecao`, `transferencia` ou `inativa`; é reutilizado pelos agregadores, séries temporais e classificação de obrigações. A classificação é calculada em tempo de consulta, não persistida nem adicionada ao objeto bruto retornado pela API. Os testes específicos foram executados pelo usuário, que confirmou aprovação da suíte (`npm test`) e da verificação TypeScript (`npx tsc --noEmit`).
 - [ ] 1.4. Verificar duplicidades entre transações originais, execuções agendadas e projeções em todos os fluxos. **Parcial:** a geração de projeções começa após a próxima execução registrada, usa identificador sintético por ocorrência e possui teste de identidade distinta; não há deduplicação/garantia global entre todas as origens.
 - [x] 1.5. Padronizar os critérios para data de lançamento, vencimento e pagamento.
 - [x] 1.6. Revisar o tratamento de transferências para evitar contabilização indevida. Transferências são excluídas dos totais de receitas/despesas e do agrupamento por categoria; testes cobrem transferências pagas e não pagas.
@@ -400,7 +400,7 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 - Agrupamentos mensais/diários das séries históricas e do relatório agora recebem e aplicam o fuso IANA do navegador. A data experimental fixa `2025-12-20` foi preservada.
 - Consultas de transações, agendamentos e projeções futuras usam início inclusivo e fim exclusivo. O cálculo de vencimento de cartão também interpreta a data no fuso informado.
 - Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. Os testes estão incluídos no script `npm test`; posteriormente, o usuário confirmou que a suíte backend foi executada e aprovada. A verificação `npx tsc --noEmit` e o build frontend não foram confirmados para esta rodada.
-- **Pendências da etapa 1:** consolidar uma classificação única dos estados financeiros (1.3) e ampliar a verificação de duplicidades para todos os fluxos (1.4). Transferências (1.6) foram revisadas e são excluídas dos agregados de receitas/despesas.
+- **Pendência da etapa 1:** ampliar a verificação de duplicidades para todos os fluxos (1.4). A classificação única dos estados financeiros (1.3) foi implementada e validada. Transferências (1.6) foram revisadas e são excluídas dos agregados de receitas/despesas.
 
 
 ### Contrato de estados financeiros observado no código — 08/12/2026
@@ -436,7 +436,7 @@ A inspeção e a implementação do classificador em `estadoFinanceiro.ts`, reut
 - Tipos frontend para `GrupoObrigacoes`, `ObrigacaoClassificada`, `ResumoObrigacoes` e `IDashboard.obrigacoesPeriodo`.
 - `PeriodLabel` passou a interpretar datas-calendário com `parseLocalDate`.
 - Frontend passou a configurar a URL base do backend por `VITE_API_URL`, mantendo `http://localhost:3000` como padrão; criado `web/.env.example`. A barra final é normalizada. O build frontend ainda não foi confirmado.
-- A suíte backend inclui testes de recorrência, coleta, consultas futuras e obrigações; o usuário confirmou execução aprovada após as últimas correções.
+- A suíte backend inclui testes de recorrência, coleta, consultas futuras, obrigações e classificação centralizada; o usuário confirmou aprovação de `npm test` e `npx tsc --noEmit` após a implementação do classificador.
 - Não há confirmação nesta rodada de execução de `npx tsc --noEmit` após os commits mais recentes nem de build frontend.
 
 ### Implementação do classificador central — 08/12/2026
@@ -449,7 +449,7 @@ A inspeção e a implementação do classificador em `estadoFinanceiro.ts`, reut
 - A agregação de compromissos futuros também consulta o classificador para excluir estados realizados, transferências e marcadores inativos.
 - Os nomes dos campos legados `valorReceitasFuturas` e `valorDespesasFuturas` foram preservados. Eles representam valores não realizados, não apenas eventos futuros: despesas pendentes/atrasadas também podem compô-los. Projeções continuam compondo esses totais, mas mantêm estado próprio.
 - Criado `server/tests/estadoFinanceiro.test.ts`, cobrindo estados, limites de vencimento local, timezone, projeções, transferências, marcadores inativos e receitas não realizadas. O script `npm test` foi atualizado para incluir o novo arquivo.
-- **Validação pendente:** as alterações foram commitadas no GitHub, mas a execução local de `npm test` e `npx tsc --noEmit` após esta implementação ainda precisa ser feita pelo usuário.
+- **Validação confirmada pelo usuário:** `npm test` e `npx tsc --noEmit` foram executados após esta implementação e passaram.
 
 ### Atualização — 08/12/2026
 
@@ -462,7 +462,7 @@ A inspeção e a implementação do classificador em `estadoFinanceiro.ts`, reut
 
 | Etapa | Status | Evidências/observações |
 |---|---|---|
-| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações, filtros temporais e classificador central revisados. Suíte backend anterior foi aprovada segundo confirmação do usuário; os testes do novo classificador ainda precisam ser executados localmente. Prevenção global de duplicidades permanece pendente. `tsc` e build frontend não confirmados nesta rodada. |
+| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações, filtros temporais e classificador central revisados. O usuário confirmou aprovação de `npm test` e `npx tsc --noEmit` após a implementação do classificador. Prevenção global de duplicidades permanece pendente; build frontend não confirmado nesta rodada. |
 | 2. Estrutura de dados BI | Não iniciada | A preencher durante a execução |
 | 3. Contrato Node–Python | Não iniciada | A preencher durante a execução |
 | 4. Processamento Python | Não iniciada | A preencher durante a execução |
