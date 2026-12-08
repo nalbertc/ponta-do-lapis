@@ -1,11 +1,9 @@
 import axios from "axios";
 
-export const baseURL = "http://localhost:3000";
-// export const baseURL = "https://ponta-do-lapis-server.vercel.app/";
-// export const baseURL = "http://http://192.168.42.161:3000";
-// export const baseURL = "http://127.17.0.1:3000";
-// export const baseURL = "http://192.168.122.1:3000";
-//
+const configuredBaseURL = import.meta.env.VITE_API_URL?.trim();
+
+// Mantém o endereço local como padrão para desenvolvimento.
+export const baseURL = (configuredBaseURL || "http://localhost:3000").replace(/\\/+$/, "");
 
 export const api = axios.create({
   baseURL,
