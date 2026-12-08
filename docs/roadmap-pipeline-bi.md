@@ -402,6 +402,15 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 - Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. Os novos testes já foram incluídos no script `npm test`; **a execução da suíte e a verificação de tipos/build após as últimas alterações ainda estão pendentes.**
 - **Pendências da etapa 1:** revisar a separação entre realizados, pendentes e futuros (1.3), confirmar a prevenção de duplicidades em todos os fluxos (1.4) e revisar transferências na camada de coleta (1.6). Portanto, a etapa permanece em andamento.
 
+### Atualização — 08/12/2026
+
+- Revisão da classificação de obrigações confirmou que agendamentos inativos são marcadores de encerramento de recorrência, não ocorrências financeiras válidas.
+- Foi identificado que esses marcadores ainda podiam entrar nos agregados de despesas futuras e no agrupamento por categoria. O Dashboard agora os exclui desses agregados, preservando seu retorno em `getTransacoesPeriodo` para não alterar a consulta histórica.
+- A consulta usada no cálculo de compromissos futuros passou a selecionar apenas agendamentos ativos (`ativa: true`).
+- Foram adicionados testes para totais financeiros com transferências pagas/não pagas e marcadores inativos, agrupamento por categoria e filtro de agendamentos ativos.
+- A prevenção de duplicidades foi revisada no fluxo de recorrências: a ocorrência atual e as projeções seguintes têm datas/identificadores distintos nos cenários cobertos. Não foi adotada deduplicação genérica por valor/data, pois isso poderia eliminar movimentações legítimas.
+- **Validação pendente para esta atualização:** executar `npm test` e `npx tsc --noEmit` em `server`. Até essa execução, as mudanças estão implementadas no repositório, mas não devem ser consideradas verificadas localmente.
+
 | Etapa | Status | Evidências/observações |
 |---|---|---|
 | 1. Estabilização da coleta | Em andamento | Consultas e recorrências revisadas; testes unitários existentes/ampliados; regressões verificadas pelo usuário. Padronização temporal aplicada aos filtros de Transações, Dashboard e Relatório, mas ainda falta alinhar agrupamentos históricos e projeções futuras. |
