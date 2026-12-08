@@ -222,32 +222,37 @@ export function calcularValorTransacoes(
   referencia = new Date(),
   timeZone = "UTC",
 ) {
-  const transacoesAnaliticas = transacoes.filter((transacao) => {
-    const { estado } = classificarEstadoFinanceiro(
+  const transacoesClassificadas = transacoes
+    .map((transacao) => ({
       transacao,
-      referencia,
-      timeZone,
+      estado: classificarEstadoFinanceiro(
+        transacao,
+        referencia,
+        timeZone,
+      ).estado,
+    }))
+    .filter(
+      ({ estado }) => estado !== "transferencia" && estado !== "inativa",
     );
-    return estado !== "transferencia" && estado !== "inativa";
-  });
 
+  // Os nomes *Futuras são mantidos por compatibilidade com a API.
+  // Esses campos representam todos os valores não realizados, inclusive
+  // despesas pendentes/atrasadas e projeções, não apenas lançamentos futuros.
   const somar = (
     tipo: "receita" | "despesa",
     realizada: boolean,
   ) =>
-    transacoesAnaliticas
-      .filter((transacao) => {
+    transacoesClassificadas
+      .filter(({ transacao, estado }) => {
         if (transacao.tipo !== tipo) return false;
-        const { estado } = classificarEstadoFinanceiro(
-          transacao,
-          referencia,
-          timeZone,
-        );
         return realizada
           ? estado === "realizada"
           : estado !== "realizada";
       })
-      .reduce((total, transacao) => total + Number(transacao.valor), 0);
+      .reduce(
+        (total, { transacao }) => total + Number(transacao.valor),
+        0,
+      );
 
   const valorReceitas = somar("receita", true);
   const valorReceitasFuturas = somar("receita", false);
