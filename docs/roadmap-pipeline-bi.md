@@ -2,7 +2,7 @@
 
 **Projeto:** Ponta do Lápis  
 **Escopo:** pipeline de Business Intelligence e integração com o serviço de inteligência  
-**Status inicial:** planejado — as etapas abaixo ainda dependem de implementação e validação.
+**Status em 08/12/2026:** Etapa 1 em andamento. Há implementação e testes confirmados na coleta, filtros temporais, obrigações e exclusão de transferências; a classificação geral dos estados e a prevenção global de duplicidades ainda precisam ser consolidadas.
 
 ## 1. Objetivo
 
@@ -53,12 +53,12 @@ O trabalho deve produzir simultaneamente uma funcionalidade tecnicamente confiá
 
 - [x] 1.1. Revisar `getTransacoesPeriodo` e as consultas Prisma relacionadas.
 - [x] 1.2. Revisar a expansão e o processamento de transações recorrentes/agendadas.
-- [ ] 1.3. Diferenciar transações realizadas, pendentes e futuras.
-- [ ] 1.4. Identificar e prevenir duplicidades entre transações originais e execuções agendadas.
+- [ ] 1.3. Consolidar uma classificação única dos estados financeiros (realizada, pendente, futura/agendada e projeção) para todos os fluxos. **Parcial:** os totais distinguem pagos/não pagos e o helper de obrigações distingue futuras/pendentes/atrasadas, mas ainda não há um contrato único aplicado a toda a coleta.
+- [ ] 1.4. Verificar duplicidades entre transações originais, execuções agendadas e projeções em todos os fluxos. **Parcial:** a geração de projeções começa após a próxima execução registrada, usa identificador sintético por ocorrência e possui teste de identidade distinta; não há deduplicação/garantia global entre todas as origens.
 - [x] 1.5. Padronizar os critérios para data de lançamento, vencimento e pagamento.
-- [ ] 1.6. Revisar o tratamento de transferências para evitar contabilização indevida.
-- [x] 1.7. Criar testes unitários para as regras de coleta e cenários extremos.
-- [x] 1.8. Verificar regressões nos cálculos e filtros utilizados pelo dashboard.
+- [x] 1.6. Revisar o tratamento de transferências para evitar contabilização indevida. Transferências são excluídas dos totais de receitas/despesas e do agrupamento por categoria; testes cobrem transferências pagas e não pagas.
+- [x] 1.7. Criar testes unitários para as regras de coleta e cenários extremos. A suíte backend foi executada pelo usuário após as alterações e os testes foram reportados como aprovados.
+- [x] 1.8. Verificar regressões nos cálculos e filtros utilizados pelo dashboard. Há testes de caracterização para totais, categorias, transferências, marcadores inativos, limites temporais e projeções; a confirmação de aprovação refere-se à suíte backend reportada pelo usuário.
 
 #### Entregáveis
 
@@ -399,8 +399,42 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 - O usuário confirmou que as validações locais após essas alterações ocorreram sem problemas.
 - Agrupamentos mensais/diários das séries históricas e do relatório agora recebem e aplicam o fuso IANA do navegador. A data experimental fixa `2025-12-20` foi preservada.
 - Consultas de transações, agendamentos e projeções futuras usam início inclusivo e fim exclusivo. O cálculo de vencimento de cartão também interpreta a data no fuso informado.
-- Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. Os novos testes já foram incluídos no script `npm test`; **a execução da suíte e a verificação de tipos/build após as últimas alterações ainda estão pendentes.**
-- **Pendências da etapa 1:** revisar a separação entre realizados, pendentes e futuros (1.3), confirmar a prevenção de duplicidades em todos os fluxos (1.4) e revisar transferências na camada de coleta (1.6). Portanto, a etapa permanece em andamento.
+- Foram adicionados testes para os limites das consultas futuras, exclusão da ocorrência exatamente no fim do intervalo e vencimento de cartão em fuso IANA. Os testes estão incluídos no script `npm test`; posteriormente, o usuário confirmou que a suíte backend foi executada e aprovada. A verificação `npx tsc --noEmit` e o build frontend não foram confirmados para esta rodada.
+- **Pendências da etapa 1:** consolidar uma classificação única dos estados financeiros (1.3) e ampliar a verificação de duplicidades para todos os fluxos (1.4). Transferências (1.6) foram revisadas e são excluídas dos agregados de receitas/despesas.
+
+
+### Contrato de estados financeiros observado no código — 08/12/2026
+
+A inspeção de `formatar_transacaoes.ts`, `transacoes_futuras.ts`, `obrigacoes.ts`, `DasboardController.ts` e `RelatorioController.ts` identificou as seguintes semânticas já implementadas. Este registro descreve o comportamento atual; não representa ainda uma camada única de normalização.
+
+| Situação/origem | Comportamento observado | Limite conhecido |
+|---|---|---|
+| Transação ou agendamento com `pago: true` | Entra nos totais realizados de receita/despesa e nas séries históricas pagas. | A classificação é feita nos agregadores, não por um estado normalizado persistido. |
+| Registro não pago | Entra nos agregados de valores futuros conforme tipo e origem. | O agregado geral não distingue, por si só, obrigação vencida, pendente, agendamento futuro e projeção. |
+| Despesa não paga persistida | O helper `classificarObrigacao` usa `pagarAte ?? dataLancamento`; compara datas-calendário no timezone IANA; vencimento é válido durante todo o dia local. | A classificação de obrigações não se aplica a receitas nem constitui classificação universal de transações. |
+| Despesa futura/agendada | É classificada como futura quando a data local de lançamento ainda não chegou. | Agendamentos reais inativos ainda podem ser retornados por `getTransacoesPeriodo` por compatibilidade histórica; são excluídos dos agregados e das consultas de futuras. |
+| Despesa pendente/atrasada | É pendente no dia local do vencimento e atrasada somente quando o dia local atual é posterior ao vencimento. | O helper de obrigações exclui receitas, transferências, registros pagos, projeções e agendamentos inativos. |
+| Projeção recorrente | É gerada após a próxima execução registrada, até `repetirAte`, com identificador sintético; consultas filtram `ativa: true`. | Projeções podem compor agregados financeiros futuros, mas não são obrigações persistidas e não entram no resumo de obrigações abertas. |
+| Transferência | Não é somada como receita/despesa nem agrupada como categoria de receita/despesa. | O registro permanece disponível na coleta para outros usos; sua exclusão ocorre nos agregadores financeiros. |
+
+**Escopo dos resumos de obrigações:**
+- Dashboard: considera as transações formatadas no período selecionado.
+- Relatório: consulta obrigações abertas globalmente, independentemente do período histórico selecionado.
+- Ambos consideram somente despesas não pagas persistidas/agendamentos ativos; projeções não são obrigações abertas.
+
+**Prevenção de duplicidade:** a projeção não repete a próxima execução já registrada: o algoritmo inicia na ocorrência seguinte e o teste verifica identificadores distintos no cenário coberto. Isso não prova ausência de duplicidade em todas as combinações de transação, agendamento e recorrência. Não se deve deduplicar apenas por data e valor, pois movimentações legítimas podem coincidir nesses atributos.
+
+### Outras entregas implementadas e registradas — 08/12/2026
+
+- Helper `server/src/utils/obrigacoes.ts` com classificação e resumo de obrigações futuras, pendentes e atrasadas; vencimento alternativo em `dataLancamento`; comparação por dia local e timezone IANA.
+- Dashboard passou a retornar e exibir `obrigacoesPeriodo`, com quantidade e valor por estado.
+- Relatório passou a retornar obrigações abertas globais e exibir a lista detalhada com descrição, vencimento, valor e status.
+- Seletor de período do Relatório tornou-se dinâmico (ano, mês, semana, dia e intervalo personalizado), com navegação anterior/próximo.
+- Tipos frontend para `GrupoObrigacoes`, `ObrigacaoClassificada`, `ResumoObrigacoes` e `IDashboard.obrigacoesPeriodo`.
+- `PeriodLabel` passou a interpretar datas-calendário com `parseLocalDate`.
+- Frontend passou a configurar a URL base do backend por `VITE_API_URL`, mantendo `http://localhost:3000` como padrão; criado `web/.env.example`. A barra final é normalizada. O build frontend ainda não foi confirmado.
+- A suíte backend inclui testes de recorrência, coleta, consultas futuras e obrigações; o usuário confirmou execução aprovada após as últimas correções.
+- Não há confirmação nesta rodada de execução de `npx tsc --noEmit` após os commits mais recentes nem de build frontend.
 
 ### Atualização — 08/12/2026
 
@@ -409,11 +443,11 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 - A consulta usada no cálculo de compromissos futuros passou a selecionar apenas agendamentos ativos (`ativa: true`).
 - Foram adicionados testes para totais financeiros com transferências pagas/não pagas e marcadores inativos, agrupamento por categoria e filtro de agendamentos ativos.
 - A prevenção de duplicidades foi revisada no fluxo de recorrências: a ocorrência atual e as projeções seguintes têm datas/identificadores distintos nos cenários cobertos. Não foi adotada deduplicação genérica por valor/data, pois isso poderia eliminar movimentações legítimas.
-- **Validação pendente para esta atualização:** executar `npm test` e `npx tsc --noEmit` em `server`. Até essa execução, as mudanças estão implementadas no repositório, mas não devem ser consideradas verificadas localmente.
+- O usuário confirmou posteriormente que executou a suíte `npm test` do backend e que todos os testes foram aprovados após as alterações de recorrências, transferências, marcadores inativos e filtros de projeção. A confirmação não inclui explicitamente `npx tsc --noEmit` nesta rodada.
 
 | Etapa | Status | Evidências/observações |
 |---|---|---|
-| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações e filtros temporais revisados; agregados agora excluem marcadores inativos e transferências. Testes novos adicionados; validação local das alterações de 08/12 ainda pendente. A prevenção de duplicidades permanece limitada aos cenários de recorrência cobertos. |
+| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações e filtros temporais revisados. Transferências e marcadores inativos são excluídos dos agregados. Suíte backend executada e aprovada segundo confirmação do usuário. Classificação geral de estados e prevenção global de duplicidades permanecem pendentes. `tsc` e build frontend não confirmados nesta rodada. |
 | 2. Estrutura de dados BI | Não iniciada | A preencher durante a execução |
 | 3. Contrato Node–Python | Não iniciada | A preencher durante a execução |
 | 4. Processamento Python | Não iniciada | A preencher durante a execução |
