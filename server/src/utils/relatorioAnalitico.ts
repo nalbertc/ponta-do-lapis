@@ -83,7 +83,7 @@ export function criarPayloadRelatorioAnalitico({
   }
 
   const registros = transacoes.map((transacao) => {
-    if (!/^-?\d+(\.\d+)?$/.test(transacao.valorDecimal)) {
+    if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(transacao.valorDecimal)) {
       throw new TypeError(`Valor decimal inválido na ocorrência ${transacao.id}`);
     }
 
