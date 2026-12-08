@@ -192,7 +192,10 @@ export function agruparPorCategoria(
     const { categoriaId, categoria, valor, tipo } = transacao;
 
     // Transferências movimentam valores entre contas, não são receitas/despesas.
-    if (tipo === "transferencia") return;
+    if (
+      tipo === "transferencia" ||
+      (transacao.origem === "agendamento" && transacao.ativa === false)
+    ) return;
 
     if (!categoriasMap.has(categoriaId)) {
       // Primeira ocorrência desta categoria
@@ -214,25 +217,30 @@ export function agruparPorCategoria(
 }
 
 export function calcularValorTransacoes(transacoes: ITransacaoFormatada[]) {
-  const valorReceitas = transacoes
+  const transacoesAnaliticas = transacoes.filter(
+    (transacao) =>
+      !(transacao.origem === "agendamento" && transacao.ativa === false),
+  );
+
+  const valorReceitas = transacoesAnaliticas
     ?.filter(
       (transacao) => transacao.tipo === "receita" && transacao.pago === true,
     )
     ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
 
-  const valorDespesas = transacoes
+  const valorDespesas = transacoesAnaliticas
     ?.filter(
       (transacao) => transacao.tipo === "despesa" && transacao.pago === true,
     )
     ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
 
-  const valorReceitasFuturas = transacoes
+  const valorReceitasFuturas = transacoesAnaliticas
     ?.filter(
       (transacao) => transacao.tipo === "receita" && transacao.pago === false,
     )
     ?.reduce((acc, transacao) => acc + Number(transacao?.valor), 0);
 
-  const valorDespesasFuturas = transacoes
+  const valorDespesasFuturas = transacoesAnaliticas
     ?.filter(
       (transacao) => transacao.tipo === "despesa" && transacao.pago === false,
     )
