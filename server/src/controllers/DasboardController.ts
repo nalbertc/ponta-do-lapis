@@ -303,32 +303,48 @@ export const processTransactions = async (
     { receitas: number; despesas: number }
   >();
 
+  const referenciaClassificacao = new Date();
+
   sortedTransactions.forEach((transaction) => {
+    const estado = classificarEstadoFinanceiro(
+      transaction,
+      referenciaClassificacao,
+      timeZone,
+    ).estado;
+    if (estado !== "realizada") return;
+
     const month = formatarDataCustom(transaction.dataLancamento, "MES YYYY", timeZone);
 
     if (!monthlyData.has(month)) {
       monthlyData.set(month, { receitas: 0, despesas: 0 });
     }
 
-    if (transaction.tipo === "receita" && transaction.pago) {
+    if (transaction.tipo === "receita") {
       monthlyData.get(month)!.receitas += parseFloat(String(transaction.valor));
-    } else if (transaction.tipo === "despesa" && transaction.pago) {
+    } else if (transaction.tipo === "despesa") {
       monthlyData.get(month)!.despesas += parseFloat(String(transaction.valor));
     }
   });
 
   sortedTransactionsDias?.forEach((transaction) => {
+    const estado = classificarEstadoFinanceiro(
+      transaction,
+      referenciaClassificacao,
+      timeZone,
+    ).estado;
+    if (estado !== "realizada") return;
+
     const month = formatarDataCustom(transaction.dataLancamento, "DD MES", timeZone);
 
     if (!monthlyDataDias.has(month)) {
       monthlyDataDias.set(month, { receitas: 0, despesas: 0 });
     }
 
-    if (transaction.tipo === "receita" && transaction.pago) {
+    if (transaction.tipo === "receita") {
       monthlyDataDias.get(month)!.receitas += parseFloat(
         String(transaction.valor),
       );
-    } else if (transaction.tipo === "despesa" && transaction.pago) {
+    } else if (transaction.tipo === "despesa") {
       monthlyDataDias.get(month)!.despesas += parseFloat(
         String(transaction.valor),
       );
@@ -401,9 +417,20 @@ const despesasFuturas6Meses = async (
       monthlyData.set(month, { receitas: 0, despesas: 0 });
     }
 
-    if (transaction.tipo === "receita" && !transaction.pago) {
+    const estado = classificarEstadoFinanceiro(
+      transaction,
+      new Date(),
+      timeZone,
+    ).estado;
+    if (
+      estado === "realizada" ||
+      estado === "transferencia" ||
+      estado === "inativa"
+    ) return;
+
+    if (transaction.tipo === "receita") {
       monthlyData.get(month)!.receitas += parseFloat(String(transaction.valor));
-    } else if (transaction.tipo === "despesa" && !transaction.pago) {
+    } else if (transaction.tipo === "despesa") {
       monthlyData.get(month)!.despesas += parseFloat(String(transaction.valor));
     }
   });
