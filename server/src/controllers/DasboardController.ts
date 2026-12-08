@@ -12,6 +12,7 @@ import { getCurrentUser } from "../utils/getUser";
 import { getTransacoesFuturasPeriodo } from "../utils/transacaoes_futuras";
 import { resumirObrigacoes } from "../utils/obrigacoes";
 import { classificarEstadoFinanceiro } from "../utils/estadoFinanceiro";
+import type { EntradaFinanceira } from "../utils/estadoFinanceiro";
 
 function getStartOfLastSixMonths(timeZone: string): Date {
   const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
@@ -399,7 +400,7 @@ export const processTransactions = async (
 };
 
 const despesasFuturas6Meses = async (
-  transacoesMes: ITransacaoFormatada[],
+  transacoesMes: (EntradaFinanceira & { valor: number })[],
   usuarioID: string,
   timeZone = "UTC",
 ) => {
