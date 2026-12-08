@@ -68,6 +68,7 @@ test("consulta transações futuras com início inclusivo e fim exclusivo", asyn
   assert.deepEqual(consultasAgendamentos[1], {
     where: {
       Transacao: { usuarioId: "usuario-1" },
+      ativa: true,
       repetirAte: { gte: dataInicio },
       proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
