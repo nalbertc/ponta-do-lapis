@@ -71,7 +71,7 @@ export default {
             periodo.dataFim,
           );
 
-          return calcularValorTransacoes(transacoes);
+          return calcularValorTransacoes(transacoes, new Date(), timeZone);
         }),
       );
 
@@ -88,7 +88,7 @@ export default {
       });
 
       // Balanço do período atual
-      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas);
+      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas, new Date(), timeZone);
 
       const avanco = await processTransactions(
         transacoesFormatadas,
