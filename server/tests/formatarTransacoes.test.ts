@@ -546,13 +546,13 @@ test("não soma transferências no agrupamento por categoria", () => {
 
 test("totais financeiros excluem transferências e marcadores de recorrência inativos", () => {
   const transacoes = [
-    { id: "receita-paga", tipo: "receita", valor: 100, pago: true, origem: "transacao" },
-    { id: "despesa-paga", tipo: "despesa", valor: 40, pago: true, origem: "transacao" },
-    { id: "receita-futura", tipo: "receita", valor: 20, pago: false, origem: "transacao" },
-    { id: "despesa-futura", tipo: "despesa", valor: 10, pago: false, ativa: true, origem: "agendamento" },
-    { id: "marcador-inativo", tipo: "despesa", valor: 90, pago: false, ativa: false, origem: "agendamento" },
-    { id: "transferencia-paga", tipo: "transferencia", valor: 500, pago: true, origem: "transacao" },
-    { id: "transferencia-futura", tipo: "transferencia", valor: 600, pago: false, origem: "transacao" },
+    { id: "receita-paga", tipo: "receita", valor: 100, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-01T12:00:00.000Z") },
+    { id: "despesa-paga", tipo: "despesa", valor: 40, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-02T12:00:00.000Z") },
+    { id: "receita-futura", tipo: "receita", valor: 20, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-03T12:00:00.000Z") },
+    { id: "despesa-futura", tipo: "despesa", valor: 10, pago: false, ativa: true, origem: "agendamento", dataLancamento: new Date("2025-01-04T12:00:00.000Z") },
+    { id: "marcador-inativo", tipo: "despesa", valor: 90, pago: false, ativa: false, origem: "agendamento", dataLancamento: new Date("2025-01-05T12:00:00.000Z") },
+    { id: "transferencia-paga", tipo: "transferencia", valor: 500, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-06T12:00:00.000Z") },
+    { id: "transferencia-futura", tipo: "transferencia", valor: 600, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-07T12:00:00.000Z") },
   ] as unknown as ITransacaoFormatada[];
 
   assert.deepEqual(calcularValorTransacoes(transacoes), {
