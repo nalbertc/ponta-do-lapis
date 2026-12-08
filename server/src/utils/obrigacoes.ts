@@ -1,5 +1,5 @@
 import { TipoTransacao } from "@prisma/client";
-import { formatInTimeZone } from "date-fns-tz";
+import { classificarEstadoFinanceiro } from "./estadoFinanceiro";
 import { prisma } from "../database";
 
 export type StatusObrigacao = "futura" | "pendente" | "atrasada";
@@ -40,32 +40,27 @@ export function classificarObrigacao(
   referencia: Date,
   timeZone: string,
 ): ObrigacaoClassificada | null {
+  if (obrigacao.tipo !== TipoTransacao.despesa) return null;
+
+  const classificacao = classificarEstadoFinanceiro(
+    obrigacao,
+    referencia,
+    timeZone,
+  );
+
   if (
-    obrigacao.tipo !== TipoTransacao.despesa ||
-    obrigacao.pago ||
-    obrigacao.origem === "projecao" ||
-    (obrigacao.origem === "agendamento" && obrigacao.ativa === false)
+    classificacao.estado !== "futura" &&
+    classificacao.estado !== "pendente" &&
+    classificacao.estado !== "atrasada"
   ) {
     return null;
   }
 
-  const vencimento = obrigacao.pagarAte ?? obrigacao.dataLancamento;
-  const hojeLocal = formatInTimeZone(referencia, timeZone, "yyyy-MM-dd");
-  const lancamentoLocal = formatInTimeZone(
-    obrigacao.dataLancamento,
-    timeZone,
-    "yyyy-MM-dd",
-  );
-  const vencimentoLocal = formatInTimeZone(vencimento, timeZone, "yyyy-MM-dd");
-
-  const status: StatusObrigacao =
-    lancamentoLocal > hojeLocal
-      ? "futura"
-      : vencimentoLocal < hojeLocal
-        ? "atrasada"
-        : "pendente";
-
-  return { ...obrigacao, vencimento, status };
+  return {
+    ...obrigacao,
+    vencimento: classificacao.vencimento ?? obrigacao.dataLancamento,
+    status: classificacao.estado as StatusObrigacao,
+  };
 }
 
 export function resumirObrigacoes(
