@@ -211,6 +211,7 @@ export async function getTransacoesPeriodo(
   const projecoes = await db.agendamento.findMany({
     where: {
       Transacao: { usuarioId },
+      ativa: true,
       repetirAte: { gte: dataInicio },
       proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
