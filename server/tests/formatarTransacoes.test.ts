@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
 import { getTransacoesPeriodo, ITransacaoFormatada } from "../src/utils/formatar_transacaoes";
-import { agruparPorCategoria } from "../src/controllers/DasboardController";
+import {
+  agruparPorCategoria,
+  calcularValorTransacoes,
+} from "../src/controllers/DasboardController";
 
 test("busca e formata transações do usuário dentro do intervalo informado", async () => {
   const dataInicio = new Date(2025, 0, 1, 0, 0, 0);
@@ -515,6 +518,21 @@ test("não soma transferências no agrupamento por categoria", () => {
       transacaoOrigem: "transferencia-1",
       origem: "transacao",
     },
+    {
+      id: "marcador-inativo",
+      descricao: "Fim da recorrência",
+      tipo: "despesa",
+      valor: 95,
+      pago: false,
+      ativa: false,
+      categoriaId: "categoria-1",
+      categoria: "Alimentação",
+      dataLancamento: new Date("2025-01-12T12:00:00.000Z"),
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      transacaoOrigem: "marcador-inativo",
+      origem: "agendamento",
+    },
   ] as unknown as ITransacaoFormatada[];
 
   const resultado = agruparPorCategoria(transacoes, []);
@@ -522,4 +540,26 @@ test("não soma transferências no agrupamento por categoria", () => {
   assert.equal(resultado.length, 1);
   assert.equal(resultado[0].tipo, "despesa");
   assert.equal(resultado[0].valor, 25);
+});
+
+
+test("totais financeiros excluem transferências e marcadores de recorrência inativos", () => {
+  const transacoes = [
+    { id: "receita-paga", tipo: "receita", valor: 100, pago: true, origem: "transacao" },
+    { id: "despesa-paga", tipo: "despesa", valor: 40, pago: true, origem: "transacao" },
+    { id: "receita-futura", tipo: "receita", valor: 20, pago: false, origem: "transacao" },
+    { id: "despesa-futura", tipo: "despesa", valor: 10, pago: false, ativa: true, origem: "agendamento" },
+    { id: "marcador-inativo", tipo: "despesa", valor: 90, pago: false, ativa: false, origem: "agendamento" },
+    { id: "transferencia-paga", tipo: "transferencia", valor: 500, pago: true, origem: "transacao" },
+    { id: "transferencia-futura", tipo: "transferencia", valor: 600, pago: false, origem: "transacao" },
+  ] as unknown as ITransacaoFormatada[];
+
+  assert.deepEqual(calcularValorTransacoes(transacoes), {
+    valorReceitas: 100,
+    valorReceitasFuturas: 20,
+    valorDespesas: 40,
+    valorDespesasFuturas: 10,
+    balanco: 60,
+    projecao: 70,
+  });
 });
