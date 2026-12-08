@@ -413,7 +413,7 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 
 | Etapa | Status | Evidências/observações |
 |---|---|---|
-| 1. Estabilização da coleta | Em andamento | Consultas e recorrências revisadas; testes unitários existentes/ampliados; regressões verificadas pelo usuário. Padronização temporal aplicada aos filtros de Transações, Dashboard e Relatório, mas ainda falta alinhar agrupamentos históricos e projeções futuras. |
+| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações e filtros temporais revisados; agregados agora excluem marcadores inativos e transferências. Testes novos adicionados; validação local das alterações de 08/12 ainda pendente. A prevenção de duplicidades permanece limitada aos cenários de recorrência cobertos. |
 | 2. Estrutura de dados BI | Não iniciada | A preencher durante a execução |
 | 3. Contrato Node–Python | Não iniciada | A preencher durante a execução |
 | 4. Processamento Python | Não iniciada | A preencher durante a execução |
