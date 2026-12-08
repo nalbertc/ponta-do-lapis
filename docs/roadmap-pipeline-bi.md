@@ -2,7 +2,7 @@
 
 **Projeto:** Ponta do Lápis  
 **Escopo:** pipeline de Business Intelligence e integração com o serviço de inteligência  
-**Status em 08/12/2026:** Etapa 1 em andamento. Há implementação e testes confirmados na coleta, filtros temporais, obrigações e exclusão de transferências; a classificação geral dos estados e a prevenção global de duplicidades ainda precisam ser consolidadas.
+**Status em 08/12/2026:** Etapa 1 em andamento. Coleta, filtros temporais, obrigações, exclusão de transferências e classificador central de estados financeiros estão implementados. A prevenção global de duplicidades ainda precisa ser verificada em todos os fluxos.
 
 ## 1. Objetivo
 
@@ -53,7 +53,7 @@ O trabalho deve produzir simultaneamente uma funcionalidade tecnicamente confiá
 
 - [x] 1.1. Revisar `getTransacoesPeriodo` e as consultas Prisma relacionadas.
 - [x] 1.2. Revisar a expansão e o processamento de transações recorrentes/agendadas.
-- [ ] 1.3. Consolidar uma classificação única dos estados financeiros (realizada, pendente, futura/agendada e projeção) para todos os fluxos. **Parcial:** os totais distinguem pagos/não pagos e o helper de obrigações distingue futuras/pendentes/atrasadas, mas ainda não há um contrato único aplicado a toda a coleta.
+- [x] 1.3. Consolidar uma classificação única dos estados financeiros. O helper `server/src/utils/estadoFinanceiro.ts` classifica registros como `realizada`, `futura`, `pendente`, `atrasada`, `nao_realizada`, `projecao`, `transferencia` ou `inativa`; é reutilizado pelos agregadores, séries temporais e classificação de obrigações. A classificação é calculada em tempo de consulta, não persistida nem adicionada ao objeto bruto retornado pela API.
 - [ ] 1.4. Verificar duplicidades entre transações originais, execuções agendadas e projeções em todos os fluxos. **Parcial:** a geração de projeções começa após a próxima execução registrada, usa identificador sintético por ocorrência e possui teste de identidade distinta; não há deduplicação/garantia global entre todas as origens.
 - [x] 1.5. Padronizar os critérios para data de lançamento, vencimento e pagamento.
 - [x] 1.6. Revisar o tratamento de transferências para evitar contabilização indevida. Transferências são excluídas dos totais de receitas/despesas e do agrupamento por categoria; testes cobrem transferências pagas e não pagas.
@@ -405,22 +405,25 @@ Atualizar esta seção ao concluir cada etapa, registrando evidências reais.
 
 ### Contrato de estados financeiros observado no código — 08/12/2026
 
-A inspeção de `formatar_transacaoes.ts`, `transacoes_futuras.ts`, `obrigacoes.ts`, `DasboardController.ts` e `RelatorioController.ts` identificou as seguintes semânticas já implementadas. Este registro descreve o comportamento atual; não representa ainda uma camada única de normalização.
+A inspeção e a implementação do classificador em `estadoFinanceiro.ts`, reutilizado em `obrigacoes.ts` e `DasboardController.ts`, consolidaram as regras abaixo. A classificação é derivada em tempo de execução: não é persistida e não altera o formato bruto das transações retornadas pelas APIs.
 
-| Situação/origem | Comportamento observado | Limite conhecido |
-|---|---|---|
-| Transação ou agendamento com `pago: true` | Entra nos totais realizados de receita/despesa e nas séries históricas pagas. | A classificação é feita nos agregadores, não por um estado normalizado persistido. |
-| Registro não pago | Entra nos agregados de valores futuros conforme tipo e origem. | O agregado geral não distingue, por si só, obrigação vencida, pendente, agendamento futuro e projeção. |
-| Despesa não paga persistida | O helper `classificarObrigacao` usa `pagarAte ?? dataLancamento`; compara datas-calendário no timezone IANA; vencimento é válido durante todo o dia local. | A classificação de obrigações não se aplica a receitas nem constitui classificação universal de transações. |
-| Despesa futura/agendada | É classificada como futura quando a data local de lançamento ainda não chegou. | Agendamentos reais inativos ainda podem ser retornados por `getTransacoesPeriodo` por compatibilidade histórica; são excluídos dos agregados e das consultas de futuras. |
-| Despesa pendente/atrasada | É pendente no dia local do vencimento e atrasada somente quando o dia local atual é posterior ao vencimento. | O helper de obrigações exclui receitas, transferências, registros pagos, projeções e agendamentos inativos. |
-| Projeção recorrente | É gerada após a próxima execução registrada, até `repetirAte`, com identificador sintético; consultas filtram `ativa: true`. | Projeções podem compor agregados financeiros futuros, mas não são obrigações persistidas e não entram no resumo de obrigações abertas. |
-| Transferência | Não é somada como receita/despesa nem agrupada como categoria de receita/despesa. | O registro permanece disponível na coleta para outros usos; sua exclusão ocorre nos agregadores financeiros. |
+| Estado | Regra central |
+|---|---|
+| `realizada` | Registro pago, exceto quando sua origem/tipo o identifica como projeção, transferência ou marcador inativo. |
+| `futura` | Registro não pago cuja data de lançamento ainda não chegou no calendário local. |
+| `pendente` | Despesa não paga, já lançada, cujo vencimento é hoje ou posterior; usa `pagarAte ?? dataLancamento`. |
+| `atrasada` | Despesa não paga cujo dia local de vencimento já passou. |
+| `nao_realizada` | Receita não paga cuja data de lançamento já chegou; não é classificada como obrigação de despesa. |
+| `projecao` | Ocorrência calculada a partir de recorrência; permanece distinta de uma obrigação persistida. |
+| `transferencia` | Movimentação entre contas, excluída dos agregados de receita/despesa e das categorias financeiras. |
+| `inativa` | Marcador de agendamento inativo, excluído dos agregados e séries analíticas, embora possa continuar retornando na consulta histórica por compatibilidade. |
 
 **Escopo dos resumos de obrigações:**
 - Dashboard: considera as transações formatadas no período selecionado.
 - Relatório: consulta obrigações abertas globalmente, independentemente do período histórico selecionado.
 - Ambos consideram somente despesas não pagas persistidas/agendamentos ativos; projeções não são obrigações abertas.
+
+**Compatibilidade dos agregados:** `valorReceitasFuturas` e `valorDespesasFuturas` continuam com esses nomes na API, mas agora representam valores não realizados. No caso das despesas, incluem pendências e atrasos além de lançamentos futuros; as projeções também permanecem incluídas nesses totais, mas separadas no classificador. Uma futura revisão do contrato poderá renomear esses campos mediante atualização coordenada do frontend.
 
 **Prevenção de duplicidade:** a projeção não repete a próxima execução já registrada: o algoritmo inicia na ocorrência seguinte e o teste verifica identificadores distintos no cenário coberto. Isso não prova ausência de duplicidade em todas as combinações de transação, agendamento e recorrência. Não se deve deduplicar apenas por data e valor, pois movimentações legítimas podem coincidir nesses atributos.
 
@@ -436,6 +439,18 @@ A inspeção de `formatar_transacaoes.ts`, `transacoes_futuras.ts`, `obrigacoes.
 - A suíte backend inclui testes de recorrência, coleta, consultas futuras e obrigações; o usuário confirmou execução aprovada após as últimas correções.
 - Não há confirmação nesta rodada de execução de `npx tsc --noEmit` após os commits mais recentes nem de build frontend.
 
+### Implementação do classificador central — 08/12/2026
+
+- Criado `server/src/utils/estadoFinanceiro.ts` com tipos de entrada, união de estados e função pura `classificarEstadoFinanceiro`.
+- A classificação compara datas-calendário no timezone IANA informado e considera o vencimento durante todo o dia local.
+- `classificarObrigacao` passou a reutilizar o classificador, mantendo a regra de que apenas despesas não pagas persistidas/agendamentos ativos formam obrigações abertas.
+- `calcularValorTransacoes` e `agruparPorCategoria` passaram a excluir transferências e marcadores inativos usando a classificação central.
+- Séries históricas mensais/diárias passaram a considerar somente registros classificados como realizados; isso impede que marcadores inativos pagos contaminem a série.
+- A agregação de compromissos futuros também consulta o classificador para excluir estados realizados, transferências e marcadores inativos.
+- Os nomes dos campos legados `valorReceitasFuturas` e `valorDespesasFuturas` foram preservados. Eles representam valores não realizados, não apenas eventos futuros: despesas pendentes/atrasadas também podem compô-los. Projeções continuam compondo esses totais, mas mantêm estado próprio.
+- Criado `server/tests/estadoFinanceiro.test.ts`, cobrindo estados, limites de vencimento local, timezone, projeções, transferências, marcadores inativos e receitas não realizadas. O script `npm test` foi atualizado para incluir o novo arquivo.
+- **Validação pendente:** as alterações foram commitadas no GitHub, mas a execução local de `npm test` e `npx tsc --noEmit` após esta implementação ainda precisa ser feita pelo usuário.
+
 ### Atualização — 08/12/2026
 
 - Revisão da classificação de obrigações confirmou que agendamentos inativos são marcadores de encerramento de recorrência, não ocorrências financeiras válidas.
@@ -447,7 +462,7 @@ A inspeção de `formatar_transacaoes.ts`, `transacoes_futuras.ts`, `obrigacoes.
 
 | Etapa | Status | Evidências/observações |
 |---|---|---|
-| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações e filtros temporais revisados. Transferências e marcadores inativos são excluídos dos agregados. Suíte backend executada e aprovada segundo confirmação do usuário. Classificação geral de estados e prevenção global de duplicidades permanecem pendentes. `tsc` e build frontend não confirmados nesta rodada. |
+| 1. Estabilização da coleta | Em andamento | Consultas, recorrências, obrigações, filtros temporais e classificador central revisados. Suíte backend anterior foi aprovada segundo confirmação do usuário; os testes do novo classificador ainda precisam ser executados localmente. Prevenção global de duplicidades permanece pendente. `tsc` e build frontend não confirmados nesta rodada. |
 | 2. Estrutura de dados BI | Não iniciada | A preencher durante a execução |
 | 3. Contrato Node–Python | Não iniciada | A preencher durante a execução |
 | 4. Processamento Python | Não iniciada | A preencher durante a execução |
