@@ -70,6 +70,7 @@ test("busca e formata transações do usuário dentro do intervalo informado", a
     descricao: "Compra de mercado",
     tipo: "despesa",
     valor: 125.5,
+    valorDecimal: "125.5",
     pago: true,
     categoriaId: "categoria-1",
     categoria: "Alimentação",
