@@ -57,6 +57,7 @@ test("consulta transações futuras com início inclusivo e fim exclusivo", asyn
       Transacao: { usuarioId: "usuario-1" },
       OR: [{ proximaExecucao: { gte: dataInicio, lt: dataFim } }],
       pago: false,
+      ativa: true,
     },
     orderBy: { proximaExecucao: "asc" },
     include: {
