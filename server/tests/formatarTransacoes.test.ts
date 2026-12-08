@@ -457,6 +457,7 @@ test("gera projeções somente após a próxima execução registrada e até rep
   assert.deepEqual(consultaProjecoes, {
     where: {
       Transacao: { usuarioId: "usuario-1" },
+      ativa: true,
       repetirAte: { gte: dataInicio },
       proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
