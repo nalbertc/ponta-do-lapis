@@ -59,7 +59,7 @@ export function classificarObrigacao(
   return {
     ...obrigacao,
     vencimento: classificacao.vencimento ?? obrigacao.dataLancamento,
-    status: classificacao.estado as StatusObrigacao,
+    status: classificacao.estado,
   };
 }
 
