@@ -1,0 +1,135 @@
+import unittest
+
+from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.comparacao import calcular_comparacao_periodos
+
+
+def transacao(id, tipo, valor, estado="realizada", data="2026-01-15T12:00:00.000Z"):
+    return {
+        "id": id,
+        "origem": "transacao",
+        "tipo": tipo,
+        "valor": valor,
+        "dataLancamento": data,
+        "vencimento": None,
+        "estado": estado,
+        "categoriaId": None,
+        "categoria": None,
+    }
+
+
+def payload_com(transacoes, inicio_janela="2025-02-01T00:00:00.000Z"):
+    return PayloadRelatorioAnaliticoSchema.model_validate({
+        "versaoContrato": "1.0",
+        "contexto": {
+            "periodoSolicitado": {
+                "inicio": "2026-01-01T00:00:00.000Z",
+                "fimExclusivo": "2026-02-01T00:00:00.000Z",
+            },
+            "janelaAnalise": {
+                "inicio": inicio_janela,
+                "fimExclusivo": "2026-02-01T00:00:00.000Z",
+            },
+            "timeZone": "America/Sao_Paulo",
+            "referencia": "2026-02-01T12:00:00.000Z",
+        },
+        "transacoes": transacoes,
+    })
+
+
+class TestComparacaoPeriodos(unittest.TestCase):
+    def test_compara_periodos_consecutivos_e_calcula_variacoes(self):
+        payload = payload_com([
+            transacao("atual-r", "receita", "200.00"),
+            transacao("atual-d", "despesa", "100.00"),
+            transacao("anterior-r", "receita", "100.00", data="2025-12-15T12:00:00.000Z"),
+            transacao("anterior-d", "despesa", "80.00", data="2025-12-15T12:00:00.000Z"),
+        ])
+
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertTrue(resultado["disponivel"])
+        self.assertEqual(resultado["atual"], {
+            "receitas": "200.00", "despesas": "100.00", "saldo": "100.00"
+        })
+        self.assertEqual(resultado["anterior"], {
+            "receitas": "100.00", "despesas": "80.00", "saldo": "20.00"
+        })
+        self.assertEqual(resultado["variacaoAbsoluta"], {
+            "receitas": "100.00", "despesas": "20.00", "saldo": "80.00"
+        })
+        self.assertEqual(resultado["variacaoPercentual"], {
+            "receitas": "100.00", "despesas": "25.00", "saldo": "400.00"
+        })
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["inicio"],
+            "2025-12-01T00:00:00+00:00",
+        )
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["fimExclusivo"],
+            "2026-01-01T00:00:00+00:00",
+        )
+
+    def test_percentual_indefinido_quando_base_anterior_e_zero(self):
+        payload = payload_com([
+            transacao("atual-r", "receita", "50.00"),
+        ])
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertEqual(resultado["variacaoAbsoluta"]["receitas"], "50.00")
+        self.assertIsNone(resultado["variacaoPercentual"]["receitas"])
+        self.assertEqual(resultado["variacaoPercentual"]["despesas"], "0.00")
+
+    def test_nao_disponibiliza_comparacao_sem_cobertura_da_janela(self):
+        payload = payload_com(
+            [transacao("atual-r", "receita", "50.00")],
+            inicio_janela="2026-01-01T00:00:00.000Z",
+        )
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertFalse(resultado["disponivel"])
+        self.assertEqual(resultado["motivo"], "janela_analise_insuficiente")
+        self.assertNotIn("atual", resultado)
+        self.assertNotIn("anterior", resultado)
+
+    def test_respeita_limites_inclusivo_e_exclusivo_do_periodo_anterior(self):
+        payload = payload_com([
+            transacao("inicio-anterior", "receita", "10.00", data="2025-12-01T00:00:00.000Z"),
+            transacao("fim-anterior", "receita", "20.00", data="2026-01-01T00:00:00.000Z"),
+        ])
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertEqual(resultado["anterior"]["receitas"], "10.00")
+        self.assertEqual(resultado["atual"]["receitas"], "0.00")
+
+    def test_exclui_estados_nao_realizados_e_transferencias(self):
+        payload = payload_com([
+            transacao("pendente", "despesa", "30.00", estado="pendente"),
+            transacao("futura", "receita", "40.00", estado="futura"),
+            transacao("transferencia", "transferencia", "50.00", estado="transferencia"),
+            transacao("inativa", "despesa", "60.00", estado="inativa"),
+            transacao("anterior-pendente", "despesa", "70.00", estado="pendente", data="2025-12-15T12:00:00.000Z"),
+        ])
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertEqual(resultado["atual"], {
+            "receitas": "0.00", "despesas": "0.00", "saldo": "0.00"
+        })
+        self.assertEqual(resultado["anterior"], {
+            "receitas": "0.00", "despesas": "0.00", "saldo": "0.00"
+        })
+
+    def test_periodos_tem_mesma_duracao_e_sao_contiguos(self):
+        resultado = calcular_comparacao_periodos(payload_com([]))
+        atual = resultado["periodos"]["atual"]
+        anterior = resultado["periodos"]["anterior"]
+
+        self.assertEqual(anterior["fimExclusivo"], atual["inicio"])
+        self.assertEqual(
+            resultado["periodos"]["atual"]["fimExclusivo"],
+            "2026-02-01T00:00:00+00:00",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
