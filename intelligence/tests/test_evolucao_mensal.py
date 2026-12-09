@@ -69,8 +69,8 @@ class TestEvolucaoMensal(unittest.TestCase):
 
     def test_respeita_inicio_inclusivo_e_fim_exclusivo_da_janela(self):
         resultado = calcular_evolucao_mensal(payload_com([
-            transacao("inicio", "receita", "10.00", data="2025-12-01T00:00:00.000Z"),
-            transacao("fim", "receita", "20.00", data="2026-03-01T00:00:00.000Z"),
+            transacao("inicio", "receita", "10.00", data="2025-12-01T03:00:00.000Z"),
+            transacao("fim", "receita", "20.00", data="2026-03-01T03:00:00.000Z"),
         ]))
         self.assertEqual(resultado["meses"][0]["receitas"], "10.00")
         self.assertEqual(resultado["meses"][-1]["receitas"], "0.00")
@@ -103,8 +103,8 @@ class TestEvolucaoMensal(unittest.TestCase):
         resultado = calcular_evolucao_mensal(payload_com([
             transacao("r1", "receita", "0.105"),
             transacao("r2", "receita", "0.105"),
-        ], inicio="2026-01-01T00:00:00.000Z",
-           fim="2026-02-01T00:00:00.000Z"))
+        ], inicio="2026-01-01T03:00:00.000Z",
+           fim="2026-02-01T03:00:00.000Z"))
         self.assertEqual(resultado["meses"][0]["receitas"], "0.21")
 
 
