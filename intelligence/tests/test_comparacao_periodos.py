@@ -100,7 +100,8 @@ class TestComparacaoPeriodos(unittest.TestCase):
         resultado = calcular_comparacao_periodos(payload)
 
         self.assertEqual(resultado["anterior"]["receitas"], "10.00")
-        self.assertEqual(resultado["atual"]["receitas"], "0.00")
+        # O fim exclusivo do período anterior é o início inclusivo do atual.
+        self.assertEqual(resultado["atual"]["receitas"], "20.00")
 
     def test_exclui_estados_nao_realizados_e_transferencias(self):
         payload = payload_com([
