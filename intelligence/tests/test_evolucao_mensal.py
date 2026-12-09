@@ -52,6 +52,7 @@ class TestEvolucaoMensal(unittest.TestCase):
         self.assertEqual(resultado["meses"][1]["saldo"], "0.00")
         self.assertEqual(resultado["meses"][1]["quantidadeReceitas"], 0)
         self.assertEqual(resultado["meses"][2]["receitas"], "500.00")
+        self.assertTrue(all(not item["parcial"] for item in resultado["meses"]))
 
     def test_exclui_estados_nao_realizados_transferencias_e_inativas(self):
         resultado = calcular_evolucao_mensal(payload_com([
@@ -89,15 +90,16 @@ class TestEvolucaoMensal(unittest.TestCase):
     def test_meses_parciais_somam_apenas_registros_dentro_da_janela(self):
         resultado = calcular_evolucao_mensal(payload_com(
             [
-                transacao("antes", "receita", "10.00", data="2025-12-01T02:59:59.000Z"),
-                transacao("dentro", "receita", "20.00", data="2025-12-01T03:00:00.000Z"),
-                transacao("depois", "receita", "30.00", data="2026-01-01T03:00:00.000Z"),
+                transacao("antes", "receita", "10.00", data="2025-12-15T02:59:59.000Z"),
+                transacao("dentro", "receita", "20.00", data="2025-12-15T03:00:00.000Z"),
+                transacao("depois", "receita", "30.00", data="2026-01-15T03:00:00.000Z"),
             ],
-            inicio="2025-12-01T03:00:00.000Z",
-            fim="2026-01-01T03:00:00.000Z",
+            inicio="2025-12-15T03:00:00.000Z",
+            fim="2026-01-15T03:00:00.000Z",
         ))
-        self.assertEqual(len(resultado["meses"]), 1)
+        self.assertEqual(len(resultado["meses"]), 2)
         self.assertEqual(resultado["meses"][0]["receitas"], "20.00")
+        self.assertTrue(all(item["parcial"] for item in resultado["meses"]))
 
     def test_preserva_precisao_decimal_ate_arredondamento_final(self):
         resultado = calcular_evolucao_mensal(payload_com([
