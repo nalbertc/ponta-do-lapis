@@ -45,7 +45,7 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         app.include_router(router)
         self.client = TestClient(app)
 
-    def test_recebe_payload_valido_com_token(self):
+    def test_gera_relatorio_com_resumo_e_categorias(self):
         with patch.dict(os.environ, {"RELATORIO_API_TOKEN": "segredo-de-teste"}):
             resposta = self.client.post(
                 "/relatorio-analitico",
@@ -53,15 +53,47 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
                 headers={"X-Internal-Token": "segredo-de-teste"},
             )
 
-        self.assertEqual(resposta.status_code, 202)
+        self.assertEqual(resposta.status_code, 200)
+        dados = resposta.json()
+        self.assertEqual(dados["status"], "concluido")
+        self.assertEqual(dados["versaoContrato"], "1.0")
+
+        self.assertEqual(dados["resumo"]["realizado"]["receitas"], "0.00")
+        self.assertEqual(dados["resumo"]["realizado"]["despesas"], "125.50")
+        self.assertEqual(dados["resumo"]["realizado"]["saldo"], "-125.50")
+
+        self.assertEqual(dados["categorias"]["totalDespesasRealizadas"], "125.50")
+        self.assertEqual(dados["categorias"]["quantidadeCategorias"], 1)
         self.assertEqual(
-            resposta.json(),
+            dados["categorias"]["categorias"][0],
             {
-                "status": "recebido",
-                "versaoContrato": "1.0",
-                "quantidadeTransacoes": 1,
+                "categoriaId": "categoria-1",
+                "categoria": "Alimentação",
+                "valor": "125.50",
+                "quantidade": 1,
+                "percentual": "100.00",
             },
         )
+
+    def test_gera_relatorio_com_payload_sem_transacoes(self):
+        dados = payload_valido()
+        dados["transacoes"] = []
+
+        with patch.dict(os.environ, {"RELATORIO_API_TOKEN": "segredo-de-teste"}):
+            resposta = self.client.post(
+                "/relatorio-analitico",
+                json=dados,
+                headers={"X-Internal-Token": "segredo-de-teste"},
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        resultado = resposta.json()
+        self.assertEqual(resultado["resumo"]["realizado"]["receitas"], "0.00")
+        self.assertEqual(resultado["resumo"]["realizado"]["despesas"], "0.00")
+        self.assertEqual(resultado["resumo"]["realizado"]["saldo"], "0.00")
+        self.assertEqual(resultado["categorias"]["totalDespesasRealizadas"], "0.00")
+        self.assertEqual(resultado["categorias"]["quantidadeCategorias"], 0)
+        self.assertEqual(resultado["categorias"]["categorias"], [])
 
     def test_rejeita_token_invalido(self):
         with patch.dict(os.environ, {"RELATORIO_API_TOKEN": "segredo-correto"}):
