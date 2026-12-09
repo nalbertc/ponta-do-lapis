@@ -64,6 +64,8 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
 
         self.assertEqual(dados["categorias"]["totalDespesasRealizadas"], "125.50")
         self.assertEqual(dados["categorias"]["quantidadeCategorias"], 1)
+        self.assertTrue(dados["comparacaoPeriodos"]["disponivel"])
+        self.assertEqual(dados["comparacaoPeriodos"]["atual"]["despesas"], "125.50")
         self.assertEqual(
             dados["categorias"]["categorias"][0],
             {
@@ -94,6 +96,8 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertEqual(resultado["categorias"]["totalDespesasRealizadas"], "0.00")
         self.assertEqual(resultado["categorias"]["quantidadeCategorias"], 0)
         self.assertEqual(resultado["categorias"]["categorias"], [])
+        self.assertTrue(resultado["comparacaoPeriodos"]["disponivel"])
+        self.assertEqual(resultado["comparacaoPeriodos"]["anterior"]["saldo"], "0.00")
 
     def test_rejeita_token_invalido(self):
         with patch.dict(os.environ, {"RELATORIO_API_TOKEN": "segredo-correto"}):
