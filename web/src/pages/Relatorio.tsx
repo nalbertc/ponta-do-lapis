@@ -241,6 +241,8 @@ export function Relatorio() {
   };
 
   useEffect(() => {
+    setAnalise(null);
+    setErroAnalise(null);
     (async () => {
       const periodo = toApiPeriod(dataInicio, dataFim);
       const { data } = await api.get("/relatorios", { params: periodo })
@@ -493,7 +495,7 @@ export function Relatorio() {
                                 <td className="py-2">
                                   {analise.comparacaoPeriodos.variacaoPercentual?.[campo] == null
                                     ? "Indisponível (base zero)"
-                                    : `${Number(analise.comparacaoPeriodos.variacaoPercentual[campo]).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                                    : `${Number(analise.comparacaoPeriodos.variacaoPercentual?.[campo]).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
                                 </td>
                               </tr>
                             ))}
