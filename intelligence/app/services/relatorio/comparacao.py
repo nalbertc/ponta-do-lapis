@@ -1,6 +1,5 @@
 """Comparação do período solicitado com o período imediatamente anterior."""
 
-from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
@@ -79,7 +78,10 @@ def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> di
         },
     }
 
-    if janela.inicio > inicio_anterior or janela.fimExclusivo < fim_anterior:
+    if (
+        janela.inicio > inicio_anterior
+        or janela.fimExclusivo < periodo.fimExclusivo
+    ):
         return {
             "disponivel": False,
             "motivo": "janela_analise_insuficiente",
