@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 // import GaugeChart from 'react-gauge-chart';
 import GaugeChart from 'react-gauge-component';
 import { BarLineChart } from "../components/ChartBar";
+import { Button } from "../components/Button";
 import { Heading } from "../components/Heading";
 import { MainDash } from "../components/MainDash";
 import { Sidebar } from "../components/Sidebar";
@@ -65,6 +66,72 @@ export function dateFarmater(date: Date) {
 }
 export type PeriodType = "dia" | "semana" | "mes" | "ano" | "personalizado";
 
+
+interface ResultadoRelatorioAnalitico {
+  status: "concluido";
+  versaoContrato: "1.0";
+  resumo: {
+    realizado: {
+      receitas: string;
+      despesas: string;
+      saldo: string;
+      quantidadeReceitas: number;
+      quantidadeDespesas: number;
+    };
+    despesasPendentes: {
+      valorPendente: string;
+      quantidadePendente: number;
+      valorAtrasado: string;
+      quantidadeAtrasada: number;
+    };
+    futuro: { receitas: string; despesas: string; saldo: string };
+    projecoes: { receitas: string; despesas: string; saldo: string };
+    receitasNaoRealizadas: { valor: string; quantidade: number };
+  };
+  categorias: {
+    totalDespesasRealizadas: string;
+    quantidadeCategorias: number;
+    categorias: {
+      categoriaId: string | null;
+      categoria: string;
+      valor: string;
+      quantidade: number;
+      percentual: string;
+    }[];
+  };
+  comparacaoPeriodos: {
+    disponivel: boolean;
+    motivo: string | null;
+    atual?: { receitas: string; despesas: string; saldo: string };
+    anterior?: { receitas: string; despesas: string; saldo: string };
+    variacaoAbsoluta?: { receitas: string; despesas: string; saldo: string };
+    variacaoPercentual?: {
+      receitas: string | null;
+      despesas: string | null;
+      saldo: string | null;
+    };
+  };
+  evolucaoMensal: {
+    periodo: { inicio: string; fimExclusivo: string; timeZone: string };
+    meses: {
+      mes: string;
+      receitas: string;
+      despesas: string;
+      saldo: string;
+      quantidadeReceitas: number;
+      quantidadeDespesas: number;
+      parcial: boolean;
+    }[];
+  };
+}
+
+function formatarMoeda(valor: string | number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(Number(valor));
+}
+
 export function Relatorio() {
   const [relatorio, setDashboard] = useState<IRelatorio>({} as IRelatorio)
   const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date("2025-12-20"))));
@@ -72,6 +139,9 @@ export function Relatorio() {
   const { notifications } = useGlobal()
 
   const [refresh] = useState(false);
+  const [analise, setAnalise] = useState<ResultadoRelatorioAnalitico | null>(null);
+  const [gerandoAnalise, setGerandoAnalise] = useState(false);
+  const [erroAnalise, setErroAnalise] = useState<string | null>(null);
   const [periodType, setPeriodType] = useState<PeriodType>("mes");
   const [currentDate, setCurrentDate] = useState(new Date("2025-12-20"));
 
@@ -141,6 +211,33 @@ export function Relatorio() {
             : endOfYear(addPeriod(end))
     ));
     setCurrentDate(addPeriod(currentDate));
+  };
+
+
+  const gerarAnalise = async () => {
+    setGerandoAnalise(true);
+    setErroAnalise(null);
+    setAnalise(null);
+
+    try {
+      const periodo = toApiPeriod(dataInicio, dataFim);
+      const { data } = await api.post<ResultadoRelatorioAnalitico>(
+        "/relatorios/analitico",
+        null,
+        { params: periodo },
+      );
+      setAnalise(data);
+    } catch (error) {
+      const resposta = error as {
+        response?: { data?: { message?: string } };
+      };
+      setErroAnalise(
+        resposta.response?.data?.message ??
+        "Não foi possível gerar a análise. Tente novamente.",
+      );
+    } finally {
+      setGerandoAnalise(false);
+    }
   };
 
   useEffect(() => {
@@ -286,6 +383,156 @@ export function Relatorio() {
                 ))
               }
             </div>
+
+
+              <section className="rounded-lg border border-primary/30 bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-3">
+                <div>
+                  <Heading size="sm">Análise financeira detalhada</Heading>
+                  <Text size="sm">
+                    Processamento analítico sob demanda para o período selecionado.
+                  </Text>
+                </div>
+                <Button
+                  typeButton="primary"
+                  onClick={gerarAnalise}
+                  disabled={gerandoAnalise}
+                >
+                  {gerandoAnalise ? "Gerando análise..." : "Gerar análise detalhada"}
+                </Button>
+                {erroAnalise && (
+                  <Text size="sm" className="text-despesa">{erroAnalise}</Text>
+                )}
+                {gerandoAnalise && (
+                  <Text size="sm">A análise está sendo processada. Isso pode levar alguns segundos.</Text>
+                )}
+              </section>
+
+              {analise && (
+                <section className="rounded-lg bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-4">
+                  <div>
+                    <Heading size="sm">Resultado da análise</Heading>
+                    <Text size="sm">
+                      Valores realizados consideram somente movimentações classificadas como realizadas.
+                    </Text>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {([
+                      ["Receitas realizadas", analise.resumo.realizado.receitas],
+                      ["Despesas realizadas", analise.resumo.realizado.despesas],
+                      ["Saldo realizado", analise.resumo.realizado.saldo],
+                    ] as const).map(([label, value]) => (
+                      <div key={label} className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">{label}</Text>
+                        <div className="font-bold text-lg">{formatarMoeda(value)}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <Heading size="sm">Despesas não pagas no período</Heading>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+                      <div className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">Pendentes</Text>
+                        <div className="font-semibold">{formatarMoeda(analise.resumo.despesasPendentes.valorPendente)}</div>
+                        <Text size="sm">{analise.resumo.despesasPendentes.quantidadePendente} ocorrência(s)</Text>
+                      </div>
+                      <div className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">Atrasadas</Text>
+                        <div className="font-semibold">{formatarMoeda(analise.resumo.despesasPendentes.valorAtrasado)}</div>
+                        <Text size="sm">{analise.resumo.despesasPendentes.quantidadeAtrasada} ocorrência(s)</Text>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <Heading size="sm">Despesas por categoria</Heading>
+                    {analise.categorias.categorias.length ? (
+                      <div className="mt-2 flex flex-col gap-2">
+                        {analise.categorias.categorias.map((categoria) => (
+                          <div key={categoria.categoriaId ?? categoria.categoria} className="flex flex-col gap-1">
+                            <div className="flex justify-between gap-3 text-sm">
+                              <span>{categoria.categoria}</span>
+                              <span className="font-semibold whitespace-nowrap">
+                                {formatarMoeda(categoria.valor)} · {Number(categoria.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-slate-400/20 overflow-hidden">
+                              <div
+                                className="h-full bg-primary rounded-full"
+                                style={{ width: `${Math.max(0, Math.min(100, Number(categoria.percentual)))}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <Text size="sm">Não há despesas realizadas por categoria neste período.</Text>
+                    )}
+                  </div>
+
+                  <div>
+                    <Heading size="sm">Comparação com o período anterior</Heading>
+                    {analise.comparacaoPeriodos.disponivel && analise.comparacaoPeriodos.atual && analise.comparacaoPeriodos.anterior ? (
+                      <div className="overflow-x-auto mt-2">
+                        <table className="w-full text-sm text-left">
+                          <thead>
+                            <tr>
+                              <th className="py-2">Indicador</th>
+                              <th className="py-2">Atual</th>
+                              <th className="py-2">Anterior</th>
+                              <th className="py-2">Variação</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(["receitas", "despesas", "saldo"] as const).map((campo) => (
+                              <tr key={campo} className="border-t border-slate-400/20">
+                                <td className="py-2 capitalize">{campo}</td>
+                                <td className="py-2">{formatarMoeda(analise.comparacaoPeriodos.atual![campo])}</td>
+                                <td className="py-2">{formatarMoeda(analise.comparacaoPeriodos.anterior![campo])}</td>
+                                <td className="py-2">
+                                  {analise.comparacaoPeriodos.variacaoPercentual?.[campo] == null
+                                    ? "Indisponível (base zero)"
+                                    : `${Number(analise.comparacaoPeriodos.variacaoPercentual[campo]).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <Text size="sm">Comparação indisponível: a janela de análise não cobre integralmente o período anterior.</Text>
+                    )}
+                  </div>
+
+                  <div>
+                    <Heading size="sm">Evolução mensal</Heading>
+                    <div className="overflow-x-auto mt-2">
+                      <table className="w-full text-sm text-left">
+                        <thead>
+                          <tr>
+                            <th className="py-2">Mês</th>
+                            <th className="py-2">Receitas</th>
+                            <th className="py-2">Despesas</th>
+                            <th className="py-2">Saldo</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {analise.evolucaoMensal.meses.map((mes) => (
+                            <tr key={mes.mes} className="border-t border-slate-400/20">
+                              <td className="py-2">{mes.mes}{mes.parcial ? " *" : ""}</td>
+                              <td className="py-2">{formatarMoeda(mes.receitas)}</td>
+                              <td className="py-2">{formatarMoeda(mes.despesas)}</td>
+                              <td className="py-2">{formatarMoeda(mes.saldo)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Text size="sm">* Mês parcialmente coberto pela janela de análise.</Text>
+                  </div>
+                </section>
+              )}
 
             <div className="bg-cardLigth dark:bg-cardDark rounded-lg px-4 py-3">
               <Heading size="sm">Obrigações em aberto — visão geral</Heading>
