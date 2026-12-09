@@ -13,15 +13,15 @@ def payload_valido():
         "versaoContrato": "1.0",
         "contexto": {
             "periodoSolicitado": {
-                "inicio": "2026-01-01T00:00:00.000Z",
-                "fimExclusivo": "2026-02-01T00:00:00.000Z",
+                "inicio": "2026-01-01T03:00:00.000Z",
+                "fimExclusivo": "2026-02-01T03:00:00.000Z",
             },
             "janelaAnalise": {
-                "inicio": "2025-02-01T00:00:00.000Z",
-                "fimExclusivo": "2026-02-01T00:00:00.000Z",
+                "inicio": "2025-12-01T03:00:00.000Z",
+                "fimExclusivo": "2026-02-01T03:00:00.000Z",
             },
             "timeZone": "America/Sao_Paulo",
-            "referencia": "2026-02-01T12:00:00.000Z",
+            "referencia": "2026-02-01T15:00:00.000Z",
         },
         "transacoes": [
             {
@@ -79,6 +79,68 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
                 "percentual": "100.00",
             },
         )
+
+    def test_respeita_limites_semiabertos_e_compara_mes_anterior(self):
+        dados = payload_valido()
+        dados["transacoes"] = [
+            {
+                "id": "antes-do-inicio",
+                "origem": "transacao",
+                "tipo": "despesa",
+                "valor": "100.00",
+                "dataLancamento": "2026-01-01T02:59:59.999Z",
+                "vencimento": None,
+                "estado": "realizada",
+                "categoriaId": "categoria-anterior",
+                "categoria": "Anterior",
+            },
+            {
+                "id": "no-inicio",
+                "origem": "transacao",
+                "tipo": "despesa",
+                "valor": "10.00",
+                "dataLancamento": "2026-01-01T03:00:00.000Z",
+                "vencimento": None,
+                "estado": "realizada",
+                "categoriaId": "categoria-atual",
+                "categoria": "Atual",
+            },
+            {
+                "id": "no-fim",
+                "origem": "transacao",
+                "tipo": "despesa",
+                "valor": "200.00",
+                "dataLancamento": "2026-02-01T03:00:00.000Z",
+                "vencimento": None,
+                "estado": "realizada",
+                "categoriaId": "categoria-fim",
+                "categoria": "Fim",
+            },
+        ]
+
+        with patch.dict(os.environ, {"RELATORIO_API_TOKEN": "segredo-de-teste"}):
+            resposta = self.client.post(
+                "/relatorio-analitico",
+                json=dados,
+                headers={"X-Internal-Token": "segredo-de-teste"},
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        resultado = resposta.json()
+        self.assertEqual(resultado["resumo"]["realizado"]["despesas"], "10.00")
+        self.assertEqual(resultado["resumo"]["realizado"]["quantidadeDespesas"], 1)
+        self.assertEqual(resultado["resumo"]["quantidadeTransacoesForaPeriodo"], 2)
+        self.assertEqual(resultado["categorias"]["totalDespesasRealizadas"], "10.00")
+        self.assertEqual(resultado["comparacaoPeriodos"]["atual"]["despesas"], "10.00")
+        self.assertEqual(resultado["comparacaoPeriodos"]["anterior"]["despesas"], "100.00")
+        self.assertEqual(resultado["comparacaoPeriodos"]["variacaoAbsoluta"]["despesas"], "-90.00")
+        self.assertEqual(resultado["comparacaoPeriodos"]["variacaoPercentual"]["despesas"], "-90.00")
+        mes_atual = next(
+            item for item in resultado["evolucaoMensal"]["meses"]
+            if item["mes"] == "2026-01"
+        )
+        self.assertEqual(mes_atual["despesas"], "10.00")
+        self.assertEqual(mes_atual["quantidadeDespesas"], 1)
 
     def test_gera_relatorio_com_payload_sem_transacoes(self):
         dados = payload_valido()
