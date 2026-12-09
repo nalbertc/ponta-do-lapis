@@ -17,7 +17,7 @@ O projeto é dividido em três aplicações independentes:
 
 O frontend consome a API Node por meio de `VITE_API_URL`. O backend utiliza Prisma para acessar PostgreSQL. O serviço Python também configura uma conexão PostgreSQL por meio de `DATABASE_URL`.
 
-O endpoint analítico `POST /relatorio-analitico` está disponível diretamente no FastAPI e exige o cabeçalho `X-Internal-Token`. A integração Node → Python está implementada no fluxo `GET /relatorios`: o backend coleta e prepara o payload, chama `POST /relatorio-analitico` com token interno e acrescenta o resultado no campo `relatorioAnalitico`. A validação ponta a ponta ainda depende de executar os dois serviços simultaneamente e realizar uma chamada autenticada em ambiente local.
+O endpoint analítico `POST /relatorio-analitico` permanece disponível diretamente no FastAPI e exige o cabeçalho `X-Internal-Token`. **No momento, ele está desconectado do fluxo normal da aplicação:** `GET /relatorios` atende somente ao relatório tradicional e não chama o serviço Python. O cliente HTTP Node e o contrato analítico permanecem no repositório, mas não são acionados por essa tela. A regressão linear também não deve ser considerada parte do carregamento do relatório tradicional; seus endpoints/serviços permanecem preservados para uso explícito e integração futura.
 
 ## 2. Pré-requisitos
 
@@ -274,9 +274,11 @@ npm test
 npx tsc --noEmit
 ```
 
-### Integração local Node → Python
+### Serviços analíticos (execução explícita)
 
-Com PostgreSQL, FastAPI e Express em execução, faça login no frontend e acesse a tela de relatório. A requisição autenticada `GET /relatorios` deve retornar também `relatorioAnalitico`. Verifique no terminal do Node se não houve erro de configuração, autenticação ou timeout. O token interno deve permanecer somente nos arquivos de ambiente dos serviços.
+A tela tradicional de relatório não depende do FastAPI: acesse-a com o Express e o PostgreSQL em execução, mesmo que o serviço Python esteja parado. O `GET /relatorios` não deve disparar regressão linear nem a análise Python.
+
+O endpoint `POST /relatorio-analitico` pode ser testado diretamente no FastAPI, com payload conforme o schema e o cabeçalho `X-Internal-Token`. Isso é um teste isolado do serviço, não uma validação de integração com o fluxo da interface. Não há, neste momento, acionamento analítico sob demanda conectado à tela.
 
 ### Frontend
 
@@ -343,17 +345,11 @@ Confira se:
 - `web/.env` contém a URL correta em `VITE_API_URL`.
 - O Vite foi reiniciado depois de alterar o arquivo `.env`.
 
-### Endpoint de relatório retorna 503
+### Endpoint analítico Python retorna erro de autenticação ou configuração
 
-Confira se `RELATORIO_API_TOKEN` está configurado tanto em `server/.env` quanto em `intelligence/.env`, com valores idênticos. Confira também `INTELLIGENCE_API_URL` no Node. Reinicie os serviços após alterar os arquivos.
+Para testar diretamente `POST /relatorio-analitico`, confira se `RELATORIO_API_TOKEN` está configurado em `intelligence/.env` e se o cabeçalho `X-Internal-Token` contém o mesmo valor. A ausência de configuração ou token inválido impede a execução.
 
-### Endpoint de relatório retorna 401
-
-O cabeçalho `X-Internal-Token` está ausente ou não corresponde ao valor configurado em `RELATORIO_API_TOKEN`. Confira se o token nos dois serviços é idêntico.
-
-### Endpoint de relatório retorna 502 ou 504
-
-502 indica falha de comunicação ou resposta incompatível do serviço Python; 504 indica timeout de 30 segundos. Confira se o FastAPI está ativo, se a URL-base está correta e se os logs dos serviços mostram erro de processamento.
+A tela tradicional não deve retornar 502/503/504 por indisponibilidade do serviço Python, pois o `GET /relatorios` não o chama.
 
 ### Dependências diferentes entre máquinas
 
