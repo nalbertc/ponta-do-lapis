@@ -2,7 +2,7 @@ import axios, { type AxiosInstance, type AxiosRequestConfig } from "axios";
 import { z } from "zod";
 import type { PayloadRelatorioAnalitico } from "../utils/relatorioAnalitico";
 
-const valorMonetarioSchema = z.string().regex(/^-?\\d+\\.\\d{2}$/);
+const valorMonetarioSchema = z.string().regex(/^-?\d+\.\d{2}$/);
 const quantidadeSchema = z.number().int().nonnegative();
 const dataComFusoSchema = z.string().datetime({ offset: true });
 
@@ -94,7 +94,7 @@ const respostaSchema = z.object({
       timeZone: z.string().min(1),
     }),
     meses: z.array(z.object({
-      mes: z.string().regex(/^\\d{4}-\\d{2}$/),
+      mes: z.string().regex(/^\d{4}-\d{2}$/),
       receitas: valorMonetarioSchema,
       despesas: valorMonetarioSchema,
       saldo: valorMonetarioSchema,
@@ -128,7 +128,7 @@ export async function solicitarRelatorioAnalitico(
   payload: PayloadRelatorioAnalitico,
   cliente: ClienteHttp = axios,
 ): Promise<ResultadoRelatorioAnalitico> {
-  const urlBase = process.env.INTELLIGENCE_API_URL?.trim().replace(/\\/+$/, "");
+  const urlBase = process.env.INTELLIGENCE_API_URL?.trim().replace(/\/+$/, "");
   const token = process.env.RELATORIO_API_TOKEN?.trim();
 
   if (!urlBase || !token) {
