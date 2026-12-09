@@ -34,14 +34,18 @@ def calcular_evolucao_mensal(payload: PayloadRelatorioAnaliticoSchema) -> dict:
     meses: dict[str, dict] = {}
 
     while datetime(ano, mes, 1, tzinfo=fuso) < fim_local:
+        inicio_mes_local = datetime(ano, mes, 1, tzinfo=fuso)
+        proximo_ano, proximo_mes = _proximo_mes(ano, mes)
+        fim_mes_local = datetime(proximo_ano, proximo_mes, 1, tzinfo=fuso)
         chave = f"{ano:04d}-{mes:02d}"
         meses[chave] = {
             "receitas": Decimal("0"),
             "despesas": Decimal("0"),
             "quantidadeReceitas": 0,
             "quantidadeDespesas": 0,
+            "parcial": inicio_mes_local < inicio_local or fim_mes_local > fim_local,
         }
-        ano, mes = _proximo_mes(ano, mes)
+        ano, mes = proximo_ano, proximo_mes
 
     for transacao in payload.transacoes:
         data = transacao.dataLancamento
@@ -78,6 +82,7 @@ def calcular_evolucao_mensal(payload: PayloadRelatorioAnaliticoSchema) -> dict:
             "saldo": _formatar(receitas - despesas),
             "quantidadeReceitas": valores["quantidadeReceitas"],
             "quantidadeDespesas": valores["quantidadeDespesas"],
+            "parcial": valores["parcial"],
         })
 
     return {
