@@ -643,7 +643,6 @@ export default {
           Categoria: true,
           Subcategoria: true,
           Conta: true,
-          Usuario: true,
         },
       });
 
@@ -675,15 +674,18 @@ export default {
       async function buscarTransacao(
         idProcurado: string,
       ): Promise<Trans | Agend | null> {
-        const transacao = await prisma.transacao.findUnique({
-          where: { id: idProcurado },
+        const transacao = await prisma.transacao.findFirst({
+          where: { id: idProcurado, usuarioId: user.id },
           include: { Agendamentos: true, Conta: true },
         });
 
         if (transacao) return transacao;
 
-        const agendamento = await prisma.agendamento.findUnique({
-          where: { id: idProcurado },
+        const agendamento = await prisma.agendamento.findFirst({
+          where: {
+            id: idProcurado,
+            Transacao: { usuarioId: user.id },
+          },
           include: {
             Transacao: { include: { Conta: true } },
           },
