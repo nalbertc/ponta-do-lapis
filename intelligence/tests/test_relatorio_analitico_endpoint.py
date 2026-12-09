@@ -66,6 +66,9 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertEqual(dados["categorias"]["quantidadeCategorias"], 1)
         self.assertTrue(dados["comparacaoPeriodos"]["disponivel"])
         self.assertEqual(dados["comparacaoPeriodos"]["atual"]["despesas"], "125.50")
+        mes_atual = next(item for item in dados["evolucaoMensal"]["meses"] if item["mes"] == "2026-01")
+        self.assertEqual(mes_atual["despesas"], "125.50")
+        self.assertEqual(mes_atual["saldo"], "-125.50")
         self.assertEqual(
             dados["categorias"]["categorias"][0],
             {
@@ -96,6 +99,7 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertEqual(resultado["categorias"]["totalDespesasRealizadas"], "0.00")
         self.assertEqual(resultado["categorias"]["quantidadeCategorias"], 0)
         self.assertEqual(resultado["categorias"]["categorias"], [])
+        self.assertTrue(all(item["saldo"] == "0.00" for item in resultado["evolucaoMensal"]["meses"]))
         self.assertTrue(resultado["comparacaoPeriodos"]["disponivel"])
         self.assertEqual(resultado["comparacaoPeriodos"]["anterior"]["saldo"], "0.00")
 
