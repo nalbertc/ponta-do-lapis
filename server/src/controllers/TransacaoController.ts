@@ -530,84 +530,147 @@ export default {
       if ("frequencia" in itemEncontrado) {
         const agendamento = itemEncontrado as Agend;
 
+        if (pago === undefined) {
+          return res.status(400).json("Estado de pagamento não informado");
+        }
+
         if (agendamento.pago === pago) {
           return res.status(400).json("Operação já realizada");
         }
 
-        const agendamentoAtualizado = await prisma.agendamento.update({
-          where: { id: agendamento.id },
-          data: { pago, dataPagamento: pago ? new Date() : null },
-          include: {
-            Transacao: { include: { Conta: true } },
-          },
-        });
+        const resultado = await prisma.$transaction(async (tx) => {
+          // A condição pelo estado anterior impede que duas requisições concorrentes
+          // processem o mesmo agendamento e atualizem o saldo duas vezes.
+          const atualizacao = await tx.agendamento.updateMany({
+            where: {
+              id: agendamento.id,
+              pago: agendamento.pago,
+            },
+            data: {
+              pago,
+              dataPagamento: pago ? new Date() : null,
+            },
+          });
 
-        await atualizarValorConta(
-          agendamentoAtualizado.Transacao.Conta.id,
-          Number(agendamentoAtualizado.Transacao.Conta.valor),
-          Number(agendamentoAtualizado.Transacao.valor),
-          agendamentoAtualizado.Transacao.tipo,
-          agendamentoAtualizado.pago,
-        );
-        // if (agendamentoAtualizado.pago !== pago) {
-        // }
+          if (atualizacao.count === 0) {
+            return { status: "ja_atualizado" as const };
+          }
 
-        const agendamentosComReferencia = await prisma.agendamento.findFirst({
-          where: {
-            agendamentoAnteriorId: agendamento.id,
-          },
-        });
+          const agendamentoAtualizado = await tx.agendamento.findFirst({
+            where: {
+              id: agendamento.id,
+              Transacao: { usuarioId: user.id },
+            },
+            include: {
+              Transacao: { include: { Conta: true } },
+            },
+          });
 
-        const novaDataExecucao = calcularProximaExecucaoAgendamento(
-          agendamento.frequencia,
-          agendamento.proximaExecucao,
-        );
+          if (!agendamentoAtualizado) {
+            throw new Error("Agendamento não encontrado durante a atualização");
+          }
 
-        // nao proseguir para criar novo agendamento se já existir uma referencia ao agendamento atual
-        if (
-          agendamentosComReferencia ||
-          (agendamento.repetirAte && novaDataExecucao > agendamento.repetirAte)
-        ) {
-          return res.status(200).json({ agendamento });
-        }
+          // Atualiza o saldo dentro da mesma transação do agendamento.
+          const conta = agendamentoAtualizado.Transacao.Conta;
+          let novoValor = Number(conta.valor);
+          const valorAgendamento = Number(agendamentoAtualizado.valor);
+          const tipoTransacao = agendamentoAtualizado.Transacao.tipo;
 
-        if (pago) {
-          const novaAtivacao =
-            agendamento.repetirAte && novaDataExecucao > agendamento.repetirAte
-              ? false
-              : true;
+          if (conta.ehCartao) {
+            if (tipoTransacao === TipoTransacao.despesa) {
+              novoValor = pago
+                ? novoValor + valorAgendamento
+                : novoValor - valorAgendamento;
+            }
+          } else {
+            if (tipoTransacao === TipoTransacao.receita) {
+              novoValor = pago
+                ? novoValor + valorAgendamento
+                : novoValor - valorAgendamento;
+            }
 
-          // Criação de novo agendamento referenciando o anterior
-          const proximoAgendamento = await prisma.agendamento.create({
+            if (tipoTransacao === TipoTransacao.despesa) {
+              novoValor = pago
+                ? novoValor - valorAgendamento
+                : novoValor + valorAgendamento;
+            }
+          }
+
+          await tx.conta.update({
+            where: { id: conta.id },
+            data: { valor: novoValor },
+          });
+
+          const agendamentoComSucessor = await tx.agendamento.findFirst({
+            where: {
+              agendamentoAnteriorId: agendamento.id,
+            },
+          });
+
+          const novaDataExecucao = calcularProximaExecucaoAgendamento(
+            agendamento.frequencia,
+            agendamento.proximaExecucao,
+          );
+
+          if (
+            agendamentoComSucessor ||
+            (agendamento.repetirAte &&
+              novaDataExecucao > agendamento.repetirAte)
+          ) {
+            return {
+              status: "sem_novo_sucessor" as const,
+              agendamento: agendamentoAtualizado,
+            };
+          }
+
+          if (!pago) {
+            return {
+              status: "atualizado" as const,
+              agendamento: agendamentoAtualizado,
+            };
+          }
+
+          const proximoAgendamento = await tx.agendamento.create({
             data: {
               proximaExecucao: novaDataExecucao,
-              ativa: novaAtivacao,
+              ativa: true,
               valor: agendamento.valor,
               frequencia: agendamento.frequencia,
               transacaoId: agendamento.transacaoId,
               repetirAte: agendamento.repetirAte,
-              agendamentoAnteriorId: agendamento.id, // Relaciona o novo agendamento ao anterior
+              agendamentoAnteriorId: agendamento.id,
               pagarAte: calcularDataPagamentoSimples(
                 novaDataExecucao,
-                agendamentoAtualizado.Transacao.Conta,
+                conta,
               ),
             },
           });
 
-          // atualizando o agendamento anterior com o id do proximo agendamento
-          await prisma.agendamento.update({
-            where: {
-              id: agendamento.id,
-            },
-            data: {
-              proximoAgendamentoId: proximoAgendamento.id,
-            },
+          await tx.agendamento.update({
+            where: { id: agendamento.id },
+            data: { proximoAgendamentoId: proximoAgendamento.id },
           });
 
+          return { status: "sucessor_criado" as const };
+        });
+
+        if (resultado.status === "ja_atualizado") {
+          return res.status(400).json("Operação já realizada");
+        }
+
+        if (resultado.status === "sucessor_criado") {
           return res
             .status(200)
             .json("Agendamento atualizado e novo agendamento criado");
         }
+
+        if (resultado.status === "sem_novo_sucessor") {
+          return res.status(200).json({
+            agendamento: resultado.agendamento,
+          });
+        }
+
+        return res.status(200).json("Agendamento atualizado");
       }
 
       return res.status(400).json("Tipo de transação/agendamento inválido");
