@@ -2,25 +2,104 @@ import axios, { type AxiosInstance, type AxiosRequestConfig } from "axios";
 import { z } from "zod";
 import type { PayloadRelatorioAnalitico } from "../utils/relatorioAnalitico";
 
+const valorMonetarioSchema = z.string().regex(/^-?\\d+\\.\\d{2}$/);
+const quantidadeSchema = z.number().int().nonnegative();
+const dataComFusoSchema = z.string().datetime({ offset: true });
+
+const intervaloSchema = z.object({
+  inicio: dataComFusoSchema,
+  fimExclusivo: dataComFusoSchema,
+});
+
+const totaisSchema = z.object({
+  receitas: valorMonetarioSchema,
+  despesas: valorMonetarioSchema,
+  saldo: valorMonetarioSchema,
+});
+
+const totaisComQuantidadeSchema = totaisSchema.extend({
+  quantidadeReceitas: quantidadeSchema,
+  quantidadeDespesas: quantidadeSchema,
+});
+
+const variacaoSchema = z.object({
+  receitas: valorMonetarioSchema,
+  despesas: valorMonetarioSchema,
+  saldo: valorMonetarioSchema,
+});
+
+const variacaoPercentualSchema = z.object({
+  receitas: valorMonetarioSchema.nullable(),
+  despesas: valorMonetarioSchema.nullable(),
+  saldo: valorMonetarioSchema.nullable(),
+});
+
+const comparacaoPeriodosSchema = z.discriminatedUnion("disponivel", [
+  z.object({
+    disponivel: z.literal(true),
+    motivo: z.null(),
+    periodos: z.object({
+      atual: intervaloSchema,
+      anterior: intervaloSchema,
+    }),
+    atual: totaisSchema,
+    anterior: totaisSchema,
+    variacaoAbsoluta: variacaoSchema,
+    variacaoPercentual: variacaoPercentualSchema,
+  }),
+  z.object({
+    disponivel: z.literal(false),
+    motivo: z.literal("janela_analise_insuficiente"),
+    periodos: z.object({
+      atual: intervaloSchema,
+      anterior: intervaloSchema,
+    }),
+  }),
+]);
+
 const respostaSchema = z.object({
   status: z.literal("concluido"),
   versaoContrato: z.literal("1.0"),
-  resumo: z.object({}).passthrough(),
-  categorias: z.object({}).passthrough(),
-  comparacaoPeriodos: z.object({}).passthrough(),
+  resumo: z.object({
+    periodo: intervaloSchema,
+    realizado: totaisComQuantidadeSchema,
+    despesasPendentes: z.object({
+      valorPendente: valorMonetarioSchema,
+      quantidadePendente: quantidadeSchema,
+      valorAtrasado: valorMonetarioSchema,
+      quantidadeAtrasada: quantidadeSchema,
+    }),
+    futuro: totaisComQuantidadeSchema,
+    projecoes: totaisComQuantidadeSchema,
+    receitasNaoRealizadas: z.object({
+      valor: valorMonetarioSchema,
+      quantidade: quantidadeSchema,
+    }),
+    quantidadeTransacoesForaPeriodo: quantidadeSchema,
+  }),
+  categorias: z.object({
+    totalDespesasRealizadas: valorMonetarioSchema,
+    quantidadeCategorias: quantidadeSchema,
+    categorias: z.array(z.object({
+      categoriaId: z.string().nullable(),
+      categoria: z.string(),
+      valor: valorMonetarioSchema,
+      quantidade: quantidadeSchema,
+      percentual: valorMonetarioSchema,
+    })),
+  }),
+  comparacaoPeriodos: comparacaoPeriodosSchema,
   evolucaoMensal: z.object({
-    periodo: z.object({
-      inicio: z.string(),
-      fimExclusivo: z.string(),
-      timeZone: z.string(),
+    periodo: intervaloSchema.extend({
+      timeZone: z.string().min(1),
     }),
     meses: z.array(z.object({
-      mes: z.string(),
-      receitas: z.string(),
-      despesas: z.string(),
-      saldo: z.string(),
-      quantidadeReceitas: z.number(),
-      quantidadeDespesas: z.number(),
+      mes: z.string().regex(/^\\d{4}-\\d{2}$/),
+      receitas: valorMonetarioSchema,
+      despesas: valorMonetarioSchema,
+      saldo: valorMonetarioSchema,
+      quantidadeReceitas: quantidadeSchema,
+      quantidadeDespesas: quantidadeSchema,
       parcial: z.boolean(),
     })),
   }),
@@ -49,7 +128,7 @@ export async function solicitarRelatorioAnalitico(
   payload: PayloadRelatorioAnalitico,
   cliente: ClienteHttp = axios,
 ): Promise<ResultadoRelatorioAnalitico> {
-  const urlBase = process.env.INTELLIGENCE_API_URL?.trim().replace(/\/+$/, "");
+  const urlBase = process.env.INTELLIGENCE_API_URL?.trim().replace(/\\/+$/, "");
   const token = process.env.RELATORIO_API_TOKEN?.trim();
 
   if (!urlBase || !token) {
