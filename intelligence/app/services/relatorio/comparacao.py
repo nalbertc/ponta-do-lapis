@@ -1,6 +1,8 @@
 """Comparação do período solicitado com o período imediatamente anterior."""
 
+from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 
@@ -55,16 +57,52 @@ def _variacao_percentual(atual: Decimal, anterior: Decimal) -> str | None:
 
 
 def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> dict:
-    """Compara realizados em intervalos consecutivos de mesma duração.
+    """Compara realizados com o intervalo calendário anterior equivalente.
 
-    O intervalo anterior termina exatamente no início do período solicitado.
+    Períodos alinhados a meses completos usam os meses-calendário anteriores.
+    Outros intervalos usam a mesma duração exata. O intervalo anterior termina
+    exatamente no início do período solicitado.
     A comparação só é disponibilizada quando a janela de análise cobre todo
     esse intervalo; ausência de cobertura não é interpretada como valor zero.
     """
     periodo = payload.contexto.periodoSolicitado
     janela = payload.contexto.janelaAnalise
-    duracao = periodo.fimExclusivo - periodo.inicio
-    inicio_anterior = periodo.inicio - duracao
+    fuso = ZoneInfo(payload.contexto.timeZone)
+    inicio_local = periodo.inicio.astimezone(fuso)
+    fim_local = periodo.fimExclusivo.astimezone(fuso)
+
+    inicio_em_mes = (
+        inicio_local.day == 1
+        and inicio_local.hour == 0
+        and inicio_local.minute == 0
+        and inicio_local.second == 0
+        and inicio_local.microsecond == 0
+    )
+    fim_em_mes = (
+        fim_local.day == 1
+        and fim_local.hour == 0
+        and fim_local.minute == 0
+        and fim_local.second == 0
+        and fim_local.microsecond == 0
+    )
+
+    if inicio_em_mes and fim_em_mes:
+        quantidade_meses = (
+            (fim_local.year - inicio_local.year) * 12
+            + fim_local.month - inicio_local.month
+        )
+        indice_mes_anterior = (
+            inicio_local.year * 12 + inicio_local.month - 1 - quantidade_meses
+        )
+        ano_anterior, mes_zero_based = divmod(indice_mes_anterior, 12)
+        inicio_anterior_local = datetime(
+            ano_anterior, mes_zero_based + 1, 1, tzinfo=fuso
+        )
+        inicio_anterior = inicio_anterior_local.astimezone(timezone.utc)
+    else:
+        duracao = periodo.fimExclusivo - periodo.inicio
+        inicio_anterior = periodo.inicio - duracao
+
     fim_anterior = periodo.inicio
 
     periodos = {
