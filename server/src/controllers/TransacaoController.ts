@@ -572,34 +572,30 @@ export default {
 
           // Atualiza o saldo dentro da mesma transação do agendamento.
           const conta = agendamentoAtualizado.Transacao.Conta;
-          let novoValor = Number(conta.valor);
-          const valorAgendamento = Number(agendamentoAtualizado.valor);
           const tipoTransacao = agendamentoAtualizado.Transacao.tipo;
+          let operacaoSaldo: "increment" | "decrement" | null = null;
 
-          if (conta.ehCartao) {
-            if (tipoTransacao === TipoTransacao.despesa) {
-              novoValor = pago
-                ? novoValor + valorAgendamento
-                : novoValor - valorAgendamento;
-            }
-          } else {
-            if (tipoTransacao === TipoTransacao.receita) {
-              novoValor = pago
-                ? novoValor + valorAgendamento
-                : novoValor - valorAgendamento;
-            }
-
-            if (tipoTransacao === TipoTransacao.despesa) {
-              novoValor = pago
-                ? novoValor - valorAgendamento
-                : novoValor + valorAgendamento;
-            }
+          if (conta.ehCartao && tipoTransacao === TipoTransacao.despesa) {
+            operacaoSaldo = pago ? "increment" : "decrement";
+          } else if (!conta.ehCartao && tipoTransacao === TipoTransacao.receita) {
+            operacaoSaldo = pago ? "increment" : "decrement";
+          } else if (!conta.ehCartao && tipoTransacao === TipoTransacao.despesa) {
+            operacaoSaldo = pago ? "decrement" : "increment";
           }
 
-          await tx.conta.update({
-            where: { id: conta.id },
-            data: { valor: novoValor },
-          });
+          // Incremento/decremento atômico evita sobrescrever alterações concorrentes
+          // no saldo e mantém o valor Decimal sem conversão para number.
+          if (operacaoSaldo === "increment") {
+            await tx.conta.update({
+              where: { id: conta.id },
+              data: { valor: { increment: agendamentoAtualizado.valor } },
+            });
+          } else if (operacaoSaldo === "decrement") {
+            await tx.conta.update({
+              where: { id: conta.id },
+              data: { valor: { decrement: agendamentoAtualizado.valor } },
+            });
+          }
 
           const agendamentoComSucessor = await tx.agendamento.findFirst({
             where: {
