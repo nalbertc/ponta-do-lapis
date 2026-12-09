@@ -6,6 +6,11 @@ import { prisma } from "../database";
 import { getTransacoesPeriodo } from "../utils/formatar_transacaoes";
 import { getResumoObrigacoesUsuario } from "../utils/obrigacoes";
 import { getCurrentUser } from "../utils/getUser";
+import { criarPayloadRelatorioAnalitico } from "../utils/relatorioAnalitico";
+import {
+  RelatorioAnaliticoServiceError,
+  solicitarRelatorioAnalitico,
+} from "../services/relatorioAnalitico";
 import {
   agruparPorCategoria,
   calcularBalanco,
@@ -30,6 +35,10 @@ export default {
 
     try {
       const usuario = await getCurrentUser(req);
+      if (!usuario) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
       const {
         dataInicio = startOfMonth(new Date()).toISOString(),
         dataFim = startOfMonth(addMonths(new Date(), 1)).toISOString(),
@@ -38,8 +47,9 @@ export default {
 
       const inicioPeriodo = new Date(dataInicio);
       const fimPeriodo = new Date(dataFim);
+      const referencia = new Date();
 
-      // Calcula os períodos anteriores no fuso do calendário do navegador.
+      // Os três períodos anteriores continuam alinhados ao calendário local.
       const inicioPeriodoLocal = toZonedTime(inicioPeriodo, timeZone);
       const periodosAnteriores = Array.from({ length: 3 }, (_, index) => {
         const inicioLocal = startOfMonth(subMonths(inicioPeriodoLocal, index + 1));
@@ -51,29 +61,29 @@ export default {
         };
       });
 
-      if (!usuario) {
-        return res.status(404).json("Usuário não encontrado");
-      }
-
-      // Transações do período atual
-      const transacoesFormatadas = await getTransacoesPeriodo(
+      // A janela contínua cobre os três meses anteriores e o período solicitado.
+      // Uma única coleta evita repetir consultas e permite reutilizar os mesmos
+      // registros no relatório legado e na análise Python.
+      const inicioJanela = periodosAnteriores[2].dataInicio;
+      const transacoesJanela = await getTransacoesPeriodo(
         usuario.id,
-        inicioPeriodo,
+        inicioJanela,
         fimPeriodo,
       );
 
-      // Busca as transações dos 3 períodos anteriores
-      const transacoesPeriodosAnteriores = await Promise.all(
-        periodosAnteriores.map(async (periodo) => {
-          const transacoes = await getTransacoesPeriodo(
-            usuario.id,
-            periodo.dataInicio,
-            periodo.dataFim,
-          );
+      const filtrarIntervalo = (inicio: Date, fim: Date) =>
+        transacoesJanela.filter(
+          (transacao) =>
+            transacao.dataLancamento >= inicio &&
+            transacao.dataLancamento < fim,
+        );
 
-          return calcularValorTransacoes(transacoes, new Date(), timeZone);
-        }),
-      );
+      const transacoesFormatadas = filtrarIntervalo(inicioPeriodo, fimPeriodo);
+
+      const transacoesPeriodosAnteriores = periodosAnteriores.map((periodo) => {
+        const transacoes = filtrarIntervalo(periodo.dataInicio, periodo.dataFim);
+        return calcularValorTransacoes(transacoes, referencia, timeZone);
+      });
 
       const contas = await prisma.conta.findMany({
         where: {
@@ -88,7 +98,11 @@ export default {
       });
 
       // Balanço do período atual
-      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas, new Date(), timeZone);
+      const balancoPeriodo = calcularValorTransacoes(
+        transacoesFormatadas,
+        referencia,
+        timeZone,
+      );
 
       const avanco = await processTransactions(
         transacoesFormatadas,
@@ -107,6 +121,24 @@ export default {
         timeZone,
       );
 
+      const payloadAnalitico = criarPayloadRelatorioAnalitico({
+        transacoes: transacoesJanela,
+        periodoSolicitado: {
+          inicio: inicioPeriodo,
+          fimExclusivo: fimPeriodo,
+        },
+        janelaAnalise: {
+          inicio: inicioJanela,
+          fimExclusivo: fimPeriodo,
+        },
+        timeZone,
+        referencia,
+      });
+
+      const relatorioAnalitico = await solicitarRelatorioAnalitico(
+        payloadAnalitico,
+      );
+
       return res.status(200).json({
         avanco,
         balancoPeriodo,
@@ -116,8 +148,16 @@ export default {
         patrimonio,
         categorias: dadosCategorias,
         transacoes: transacoesFormatadas,
+        relatorioAnalitico,
       });
     } catch (error) {
+      if (error instanceof RelatorioAnaliticoServiceError) {
+        return res.status(error.statusCode).json({
+          erro: "Falha ao gerar relatório analítico.",
+          mensagem: error.message,
+        });
+      }
+
       console.error(error);
       return res.status(500).json("Internal server error");
     }
@@ -131,7 +171,7 @@ export default {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const relatorios = await prisma.relatorio.create({
+      await prisma.relatorio.create({
         data: {
           usuarioId: user.id,
           descricao: "Teste",
