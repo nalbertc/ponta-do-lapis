@@ -92,7 +92,7 @@ class TestDespesasPorCategoria(unittest.TestCase):
             transacao("3", valor="30.00", estado="atrasada", categoria="Moradia"),
             transacao("4", valor="40.00", estado="futura", categoria="Moradia"),
             transacao("5", valor="50.00", estado="projecao", categoria="Moradia"),
-            transacao("6", valor="60.00", estado="nao_realizada", categoria="Moradia"),
+            transacao("6", tipo="receita", valor="60.00", estado="nao_realizada", categoria="Moradia"),
         ]))
         self.assertEqual(resultado["totalDespesasRealizadas"], "10.00")
         self.assertEqual(resultado["categorias"][0]["quantidade"], 1)
@@ -100,7 +100,7 @@ class TestDespesasPorCategoria(unittest.TestCase):
     def test_exclui_receitas_transferencias_e_inativas(self):
         resultado = calcular_despesas_por_categoria(payload_com([
             transacao("1", tipo="receita", valor="100.00", categoria="Salário"),
-            transacao("2", tipo="transferencia", valor="50.00", categoria="Transferência"),
+            transacao("2", tipo="transferencia", valor="50.00", estado="transferencia", categoria="Transferência"),
             transacao("3", estado="inativa", valor="20.00", categoria="Moradia"),
         ]))
         self.assertEqual(resultado["totalDespesasRealizadas"], "0.00")
