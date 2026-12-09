@@ -326,7 +326,7 @@ export default {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const conta = await prisma.conta.findUnique({
+      const conta = await prisma.conta.findFirst({
         where: criarFiltroContaDoUsuario(contaId, user.id),
       });
 
