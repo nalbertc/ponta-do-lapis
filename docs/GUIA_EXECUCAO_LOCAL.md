@@ -17,7 +17,7 @@ O projeto é dividido em três aplicações independentes:
 
 O frontend consome a API Node por meio de `VITE_API_URL`. O backend utiliza Prisma para acessar PostgreSQL. O serviço Python também configura uma conexão PostgreSQL por meio de `DATABASE_URL`.
 
-O endpoint analítico `POST /relatorio-analitico` está disponível diretamente no FastAPI e exige o cabeçalho `X-Internal-Token`. **A chamada de ponta a ponta do Node para esse endpoint ainda é uma etapa separada do desenvolvimento**; iniciar os três processos não significa que essa integração já esteja conectada.
+O endpoint analítico `POST /relatorio-analitico` está disponível diretamente no FastAPI e exige o cabeçalho `X-Internal-Token`. A integração Node → Python está implementada no fluxo `GET /relatorios`: o backend coleta e prepara o payload, chama `POST /relatorio-analitico` com token interno e acrescenta o resultado no campo `relatorioAnalitico`. A validação ponta a ponta ainda depende de executar os dois serviços simultaneamente e realizar uma chamada autenticada em ambiente local.
 
 ## 2. Pré-requisitos
 
@@ -114,6 +114,10 @@ GOOGLE_CLIENT_SECRET=
 
 MAIL_USER=
 MAIL_PASS=
+
+# Serviço analítico Python (server-to-server)
+INTELLIGENCE_API_URL=http://localhost:8000
+RELATORIO_API_TOKEN=USE_O_MESMO_TOKEN_CONFIGURADO_NO_PYTHON
 ```
 
 - `SERVER_PORT`: porta em que o Express será iniciado.
@@ -152,7 +156,7 @@ RELATORIO_API_TOKEN=SUBSTITUA_POR_UM_TOKEN_INTERNO_FORTE
 
 Use a mesma base PostgreSQL de desenvolvimento, se essa for a intenção, mas mantenha o arquivo e as credenciais protegidos. O serviço Python carrega o arquivo `.env` quando ele existe no diretório de trabalho. Por isso, execute os comandos Python a partir de `intelligence/`.
 
-O token `RELATORIO_API_TOKEN` protege o endpoint `POST /relatorio-analitico`. Para chamadas diretas de teste, envie o mesmo valor no cabeçalho `X-Internal-Token`. Não coloque esse token no frontend.
+O token `RELATORIO_API_TOKEN` deve ter exatamente o mesmo valor em `server/.env` e `intelligence/.env`. Ele protege o endpoint `POST /relatorio-analitico`; o Node o envia no cabeçalho `X-Internal-Token`. Não coloque esse token no frontend. `INTELLIGENCE_API_URL` no Node deve apontar para a URL-base do FastAPI, por exemplo `http://localhost:8000`.
 
 ## 6. Instalar dependências e preparar o banco
 
@@ -270,6 +274,10 @@ npm test
 npx tsc --noEmit
 ```
 
+### Integração local Node → Python
+
+Com PostgreSQL, FastAPI e Express em execução, faça login no frontend e acesse a tela de relatório. A requisição autenticada `GET /relatorios` deve retornar também `relatorioAnalitico`. Verifique no terminal do Node se não houve erro de configuração, autenticação ou timeout. O token interno deve permanecer somente nos arquivos de ambiente dos serviços.
+
 ### Frontend
 
 ```bash
@@ -337,11 +345,15 @@ Confira se:
 
 ### Endpoint de relatório retorna 503
 
-O serviço Python não encontrou `RELATORIO_API_TOKEN`. Confira `intelligence/.env` e reinicie o FastAPI.
+Confira se `RELATORIO_API_TOKEN` está configurado tanto em `server/.env` quanto em `intelligence/.env`, com valores idênticos. Confira também `INTELLIGENCE_API_URL` no Node. Reinicie os serviços após alterar os arquivos.
 
 ### Endpoint de relatório retorna 401
 
-O cabeçalho `X-Internal-Token` está ausente ou não corresponde ao valor configurado em `RELATORIO_API_TOKEN`.
+O cabeçalho `X-Internal-Token` está ausente ou não corresponde ao valor configurado em `RELATORIO_API_TOKEN`. Confira se o token nos dois serviços é idêntico.
+
+### Endpoint de relatório retorna 502 ou 504
+
+502 indica falha de comunicação ou resposta incompatível do serviço Python; 504 indica timeout de 30 segundos. Confira se o FastAPI está ativo, se a URL-base está correta e se os logs dos serviços mostram erro de processamento.
 
 ### Dependências diferentes entre máquinas
 
@@ -365,7 +377,7 @@ Este guia documenta o estado encontrado na branch consultada. Para melhorar a re
 2. Gerar e versionar lockfiles npm para `server/` e `web/`.
 3. Criar um `intelligence/.env.example` sem valores secretos.
 4. Revisar o seed e remover dados de acesso predefinidos.
-5. Documentar a integração HTTP Node–Python quando ela estiver implementada.
+5. Executar e registrar a validação ponta a ponta Node–Python em uma instalação local limpa.
 6. Avaliar um ambiente Docker Compose para desenvolvimento, depois de definir e testar a configuração completa do PostgreSQL e dos três serviços.
 
-**Este documento não afirma que uma instalação limpa foi executada em outra máquina.** Os comandos foram organizados a partir dos scripts e configurações disponíveis; a primeira execução em uma máquina nova deve ser acompanhada pelas verificações e testes descritos acima.
+**Este documento não afirma que uma instalação limpa ou a integração ponta a ponta foram executadas em outra máquina.** Os comandos foram organizados a partir dos scripts e configurações disponíveis; a primeira execução em uma máquina nova deve ser acompanhada pelas verificações e testes descritos acima.
