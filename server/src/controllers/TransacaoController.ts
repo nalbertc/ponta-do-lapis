@@ -178,9 +178,10 @@ export default {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const conta = await prisma.conta.findUnique({
+      const conta = await prisma.conta.findFirst({
         where: {
           id: contaId,
+          usuarioId: user.id,
         },
       });
 
@@ -343,9 +344,10 @@ export default {
           .json("Vc não possui saldo suficiente para transferir");
       }
 
-      const contaDestino = await prisma.conta.findUnique({
+      const contaDestino = await prisma.conta.findFirst({
         where: {
           id: contaDestinoId,
+          usuarioId: user.id,
         },
       });
 
