@@ -15,6 +15,7 @@ import {
 } from "../utils/calcularProximaExecucao";
 import { getTransacoesPeriodo } from "../utils/formatar_transacaoes";
 import { getCurrentUser } from "../utils/getUser";
+import { criarFiltroContaDoUsuario } from "../utils/filtroContaDoUsuario";
 import { calcularDataPagamentoSimples } from "../utils/transacaoes_futuras";
 
 export default {
@@ -179,10 +180,7 @@ export default {
       }
 
       const conta = await prisma.conta.findFirst({
-        where: {
-          id: contaId,
-          usuarioId: user.id,
-        },
+        where: criarFiltroContaDoUsuario(contaId, user.id),
       });
 
       if (!conta) {
@@ -329,9 +327,7 @@ export default {
       }
 
       const conta = await prisma.conta.findUnique({
-        where: {
-          id: contaId,
-        },
+        where: criarFiltroContaDoUsuario(contaId, user.id),
       });
 
       if (!conta) {
@@ -345,10 +341,7 @@ export default {
       }
 
       const contaDestino = await prisma.conta.findFirst({
-        where: {
-          id: contaDestinoId,
-          usuarioId: user.id,
-        },
+        where: criarFiltroContaDoUsuario(contaDestinoId, user.id),
       });
 
       if (!contaDestino) {
