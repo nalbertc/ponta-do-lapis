@@ -26,11 +26,14 @@ export default {
 
       const { offset = 0 } = gettransacoesQueryRequest.parse(req.query);
 
-      const limit = 10;
+      const user = await getCurrentUser(req);
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
 
       const transacoes = await prisma.transacao.findMany({
+        where: { usuarioId: user.id },
         include: {
-          Usuario: true,
           Conta: true,
           Categoria: true,
           Subcategoria: true,
@@ -411,19 +414,26 @@ export default {
 
       const { transacaoId } = updateTransactionRequestParams.parse(req.params);
       const { ativa, pago } = updateTransactionRequestBody.parse(req.body);
+      const user = await getCurrentUser(req);
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
 
       async function buscarTransacao(
         idProcurado: string,
       ): Promise<Trans | Agend | null> {
-        const transacao = await prisma.transacao.findUnique({
-          where: { id: idProcurado },
+        const transacao = await prisma.transacao.findFirst({
+          where: { id: idProcurado, usuarioId: user.id },
           include: { Agendamentos: true, Conta: true },
         });
 
         if (transacao) return transacao;
 
-        const agendamento = await prisma.agendamento.findUnique({
-          where: { id: idProcurado },
+        const agendamento = await prisma.agendamento.findFirst({
+          where: {
+            id: idProcurado,
+            Transacao: { usuarioId: user.id },
+          },
           include: {
             Transacao: { include: { Conta: true } },
           },
@@ -619,10 +629,15 @@ export default {
       });
 
       const { transacaoId } = gettransacaoRequestParams.parse(req.params);
+      const user = await getCurrentUser(req);
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
 
-      const transacao = await prisma.transacao.findUnique({
+      const transacao = await prisma.transacao.findFirst({
         where: {
           id: transacaoId,
+          usuarioId: user.id,
         },
         include: {
           Categoria: true,
@@ -650,6 +665,10 @@ export default {
       });
 
       const { transacaoId } = updateTransactionRequestParams.parse(req.params);
+      const user = await getCurrentUser(req);
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
 
       // return res.status(200).json(transacaoId);
 
