@@ -309,7 +309,7 @@ export default {
       });
 
       const createtransacaoRequestBody = z.object({
-        valor: z.number().positive(),
+        valor: z.number().finite().positive(),
         descricao: z.string(),
         dataLancamento: z.coerce.date(),
       });
@@ -398,7 +398,6 @@ export default {
           status: "concluida" as const,
           contaOrigem: contaOrigem.nome,
           contaDestino: contaDestino.nome,
-          transferenciaId: novaTransferencia.id,
         };
       });
 
