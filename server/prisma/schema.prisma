@@ -83,7 +83,7 @@ model Agendamento {
   pagarAte      DateTime? @default(dbgenerated("NULL"))
   dataPagamento DateTime?
 
-  agendamentoAnteriorId String?
+  agendamentoAnteriorId String?   @unique
   proximoAgendamentoId  String?
   transacaoId           String
   dataCriacao           DateTime  @default(now())
