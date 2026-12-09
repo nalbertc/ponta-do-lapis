@@ -179,119 +179,164 @@ export default {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const conta = await prisma.conta.findFirst({
-        where: criarFiltroContaDoUsuario(contaId, user.id),
-      });
-
-      if (!conta) {
-        return res.status(404).json("Conta não encontrada");
+      if (!Number.isFinite(valor) || valor <= 0) {
+        return res.status(400).json("O valor deve ser maior que zero");
       }
 
-      if (conta.ehCartao && tipo === "despesa") {
-        // Buscar limite atual do cartão
-        const limiteCartao = Number(conta.valor);
+      if (
+        ehParcelado &&
+        (!Number.isInteger(numeroParcelas) || numeroParcelas < 1)
+      ) {
+        return res.status(400).json("Número de parcelas inválido");
+      }
 
-        // Verificar se há limite disponível
-        if (valor > limiteCartao) {
-          return res.status(400).json("Limite do cartão insuficiente");
+      const resultado = await prisma.$transaction(async (tx) => {
+        const conta = await tx.conta.findFirst({
+          where: criarFiltroContaDoUsuario(contaId, user.id),
+        });
+
+        if (!conta) {
+          return { status: "conta_nao_encontrada" as const };
         }
-      }
 
-      const categoria = await prisma.categoria.findUnique({
-        where: {
-          id: categoriaId,
-          AND: {
-            OR: [
-              {
-                usuarioId: user.id,
-              },
-              {
-                usuarioId: null,
-              },
-            ],
-          },
-        },
-      });
-
-      if (!categoria) {
-        return res.status(404).json("Categoria não atribuida ao usuário");
-      }
-
-      if (subcategoriaId) {
-        const subcategoria = await prisma.subCategoria.findUnique({
+        const categoria = await tx.categoria.findFirst({
           where: {
-            id: subcategoriaId,
+            id: categoriaId,
+            OR: [{ usuarioId: user.id }, { usuarioId: null }],
           },
         });
 
-        if (!subcategoria) {
-          return res.status(404).json("Subcategoria não encontrada");
-        }
-      }
-
-      const novaTransacao = await prisma.transacao.create({
-        data: {
-          tipo,
-          valor: ehParcelado ? valor / numeroParcelas : valor,
-          descricao,
-          dataLancamento,
-          pago: conta.ehCartao ? false : pago,
-          dataPagamento: pago ? dataLancamento : null,
-          usuarioId: user.id,
-          contaId: conta.id,
-          categoriaId: categoria.id,
-          subCategoriaId: subcategoriaId,
-          classificacao,
-          pagarAte:
-            calcularDataPagamentoSimples(dataLancamento, conta) || pagarAte,
-        },
-      });
-
-      if (frequencia) {
-        const proximaExecucao = await calcularProximaExecucao(
-          frequencia,
-          dataLancamento,
-          repetirAte,
-        );
-
-        function getEndOfDayBrasilia(date: Date) {
-          // Cria uma data no horário de Brasília com 23:59:59.999
-          const brasiliaOffset = -3; // UTC-3
-          const endOfDayBrasilia = new Date(
-            Date.UTC(
-              date.getUTCFullYear(),
-              date.getUTCMonth(),
-              date.getUTCDate(),
-              23 - brasiliaOffset,
-              59,
-              59,
-              999,
-            ),
-          );
-
-          return endOfDayBrasilia;
+        if (!categoria || categoria.tipo !== tipo) {
+          return { status: "categoria_invalida" as const };
         }
 
-        if (proximaExecucao) {
-          await prisma.agendamento.create({
-            data: {
-              transacaoId: novaTransacao.id,
-              valor: valor / numeroParcelas,
-              frequencia,
-              repetirAte: getEndOfDayBrasilia(repetirAte!),
-              proximaExecucao,
-              pagarAte: calcularDataPagamentoSimples(proximaExecucao, conta),
+        if (subcategoriaId) {
+          const subcategoria = await tx.subCategoria.findFirst({
+            where: {
+              id: subcategoriaId,
+              usuarioId: user.id,
+              categoriaId: categoria.id,
             },
           });
+
+          if (!subcategoria) {
+            return { status: "subcategoria_invalida" as const };
+          }
         }
+
+        const valorTransacao = ehParcelado ? valor / numeroParcelas : valor;
+        const pagoEfetivo = conta.ehCartao ? false : pago;
+
+        // A compra no cartão consome limite mesmo quando a fatura ainda não foi paga.
+        // O filtro condicional protege contra compras concorrentes acima do limite.
+        if (conta.ehCartao && tipo === "despesa") {
+          const consumoLimite = await tx.conta.updateMany({
+            where: {
+              id: conta.id,
+              usuarioId: user.id,
+              valor: { gte: valor },
+            },
+            data: {
+              valor: { decrement: valor },
+            },
+          });
+
+          if (consumoLimite.count !== 1) {
+            return { status: "limite_insuficiente" as const };
+          }
+        }
+
+        const novaTransacao = await tx.transacao.create({
+          data: {
+            tipo,
+            valor: valorTransacao,
+            descricao,
+            dataLancamento,
+            pago: pagoEfetivo,
+            dataPagamento: pagoEfetivo ? dataLancamento : null,
+            usuarioId: user.id,
+            contaId: conta.id,
+            categoriaId: categoria.id,
+            subCategoriaId: subcategoriaId,
+            classificacao,
+            pagarAte:
+              calcularDataPagamentoSimples(dataLancamento, conta) || pagarAte,
+          },
+        });
+
+        if (frequencia) {
+          const proximaExecucao = await calcularProximaExecucao(
+            frequencia,
+            dataLancamento,
+            repetirAte,
+          );
+
+          if (proximaExecucao) {
+            const repetirAteFimDoDia = repetirAte
+              ? new Date(
+                  Date.UTC(
+                    repetirAte.getUTCFullYear(),
+                    repetirAte.getUTCMonth(),
+                    repetirAte.getUTCDate(),
+                    26,
+                    59,
+                    59,
+                    999,
+                  ),
+                )
+              : null;
+
+            await tx.agendamento.create({
+              data: {
+                transacaoId: novaTransacao.id,
+                valor: valorTransacao,
+                frequencia,
+                repetirAte: repetirAteFimDoDia,
+                proximaExecucao,
+                pagarAte: calcularDataPagamentoSimples(proximaExecucao, conta),
+              },
+            });
+          }
+        }
+
+        // Para contas comuns, movimenta o saldo somente quando a transação está paga.
+        if (!conta.ehCartao && pagoEfetivo) {
+          const operacao =
+            tipo === "receita"
+              ? { increment: valorTransacao }
+              : tipo === "despesa"
+                ? { decrement: valorTransacao }
+                : null;
+
+          if (operacao) {
+            const atualizacaoSaldo = await tx.conta.updateMany({
+              where: { id: conta.id, usuarioId: user.id },
+              data: { valor: operacao },
+            });
+
+            if (atualizacaoSaldo.count !== 1) {
+              throw new Error("Não foi possível atualizar o saldo da conta");
+            }
+          }
+        }
+
+        return { status: "concluida" as const };
+      });
+
+      if (resultado.status === "conta_nao_encontrada") {
+        return res.status(404).json("Conta não encontrada");
       }
 
-      // Atualizar conta ou cartão baseado no tipo
-      if (novaTransacao.pago) {
-        await atualizarValorConta(conta, novaTransacao);
-      } else if (conta.ehCartao && tipo === "despesa") {
-        // Atualizar limite utilizado do cartão (mesmo não estando pago)
-        await atualizarLimiteCartao(conta, valor);
+      if (resultado.status === "categoria_invalida") {
+        return res.status(404).json("Categoria não atribuída ao usuário ou incompatível com a transação");
+      }
+
+      if (resultado.status === "subcategoria_invalida") {
+        return res.status(404).json("Subcategoria não encontrada ou não pertence à categoria");
+      }
+
+      if (resultado.status === "limite_insuficiente") {
+        return res.status(400).json("Limite do cartão insuficiente");
       }
 
       return res.status(201).json("Transação cadastrada com sucesso");
