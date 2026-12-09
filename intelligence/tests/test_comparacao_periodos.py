@@ -130,6 +130,29 @@ class TestComparacaoPeriodos(unittest.TestCase):
             "2026-02-01T00:00:00+00:00",
         )
 
+    def test_nao_disponibiliza_comparacao_quando_janela_nao_cobre_periodo_atual(self):
+        dados = {
+            "versaoContrato": "1.0",
+            "contexto": {
+                "periodoSolicitado": {
+                    "inicio": "2026-01-01T00:00:00.000Z",
+                    "fimExclusivo": "2026-02-01T00:00:00.000Z",
+                },
+                "janelaAnalise": {
+                    "inicio": "2025-12-01T00:00:00.000Z",
+                    "fimExclusivo": "2026-01-15T00:00:00.000Z",
+                },
+                "timeZone": "America/Sao_Paulo",
+                "referencia": "2026-02-01T12:00:00.000Z",
+            },
+            "transacoes": [],
+        }
+        payload = PayloadRelatorioAnaliticoSchema.model_validate(dados)
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertFalse(resultado["disponivel"])
+        self.assertEqual(resultado["motivo"], "janela_analise_insuficiente")
+
 
 if __name__ == "__main__":
     unittest.main()
