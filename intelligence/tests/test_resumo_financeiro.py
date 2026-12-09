@@ -96,6 +96,34 @@ class TestResumoFinanceiro(unittest.TestCase):
         ]))
         self.assertEqual(resultado["realizado"]["receitas"], "0.21")
 
+    def test_classifica_cada_estado_em_uma_unica_secao_do_resumo(self):
+        resultado = calcular_resumo_financeiro(payload_com([
+            transacao("realizada-r", "receita", "100.00", "realizada"),
+            transacao("realizada-d", "despesa", "20.00", "realizada"),
+            transacao("pendente", "despesa", "30.00", "pendente"),
+            transacao("atrasada", "despesa", "40.00", "atrasada"),
+            transacao("futura-r", "receita", "50.00", "futura"),
+            transacao("futura-d", "despesa", "60.00", "futura"),
+            transacao("projecao-r", "receita", "70.00", "projecao"),
+            transacao("projecao-d", "despesa", "80.00", "projecao"),
+            transacao("nao-realizada", "receita", "90.00", "nao_realizada"),
+            transacao("transferencia", "transferencia", "1000.00", "transferencia"),
+            transacao("inativa", "despesa", "1100.00", "inativa"),
+        ]))
+
+        self.assertEqual(resultado["realizado"]["receitas"], "100.00")
+        self.assertEqual(resultado["realizado"]["despesas"], "20.00")
+        self.assertEqual(resultado["realizado"]["quantidadeReceitas"], 1)
+        self.assertEqual(resultado["realizado"]["quantidadeDespesas"], 1)
+        self.assertEqual(resultado["despesasPendentes"]["valorPendente"], "30.00")
+        self.assertEqual(resultado["despesasPendentes"]["valorAtrasado"], "40.00")
+        self.assertEqual(resultado["futuro"]["receitas"], "50.00")
+        self.assertEqual(resultado["futuro"]["despesas"], "60.00")
+        self.assertEqual(resultado["projecoes"]["receitas"], "70.00")
+        self.assertEqual(resultado["projecoes"]["despesas"], "80.00")
+        self.assertEqual(resultado["receitasNaoRealizadas"]["valor"], "90.00")
+        self.assertEqual(resultado["quantidadeTransacoesForaPeriodo"], 0)
+
     def test_lista_vazia_retorna_totais_zerados(self):
         resultado = calcular_resumo_financeiro(payload_com([]))
         self.assertEqual(resultado["realizado"]["saldo"], "0.00")
