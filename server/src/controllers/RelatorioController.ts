@@ -192,10 +192,12 @@ export default {
         inicioLocal.getHours() === 0 &&
         inicioLocal.getMinutes() === 0 &&
         inicioLocal.getSeconds() === 0 &&
+        inicioLocal.getMilliseconds() === 0 &&
         fimLocal.getDate() === 1 &&
         fimLocal.getHours() === 0 &&
         fimLocal.getMinutes() === 0 &&
-        fimLocal.getSeconds() === 0;
+        fimLocal.getSeconds() === 0 &&
+        fimLocal.getMilliseconds() === 0;
 
       let inicioComparacao: Date;
       if (periodoAlinhadoAMeses) {
