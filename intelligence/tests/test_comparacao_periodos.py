@@ -153,6 +153,42 @@ class TestComparacaoPeriodos(unittest.TestCase):
         self.assertFalse(resultado["disponivel"])
         self.assertEqual(resultado["motivo"], "janela_analise_insuficiente")
 
+    def test_compara_mes_calendario_anterior_mesmo_com_duracoes_diferentes(self):
+        payload = PayloadRelatorioAnaliticoSchema.model_validate({
+            "versaoContrato": "1.0",
+            "contexto": {
+                "periodoSolicitado": {
+                    "inicio": "2026-02-01T03:00:00.000Z",
+                    "fimExclusivo": "2026-03-01T03:00:00.000Z",
+                },
+                "janelaAnalise": {
+                    "inicio": "2026-01-01T03:00:00.000Z",
+                    "fimExclusivo": "2026-03-01T03:00:00.000Z",
+                },
+                "timeZone": "America/Sao_Paulo",
+                "referencia": "2026-03-01T12:00:00.000Z",
+            },
+            "transacoes": [
+                transacao(
+                    "janeiro", "receita", "100.00",
+                    data="2026-01-15T15:00:00.000Z",
+                ),
+                transacao(
+                    "fevereiro", "receita", "200.00",
+                    data="2026-02-15T15:00:00.000Z",
+                ),
+            ],
+        })
+        resultado = calcular_comparacao_periodos(payload)
+
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["inicio"],
+            "2026-01-01T03:00:00+00:00",
+        )
+        self.assertEqual(resultado["anterior"]["receitas"], "100.00")
+        self.assertEqual(resultado["atual"]["receitas"], "200.00")
+        self.assertEqual(resultado["variacaoPercentual"]["receitas"], "100.00")
+
 
 if __name__ == "__main__":
     unittest.main()
