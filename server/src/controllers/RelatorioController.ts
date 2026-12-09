@@ -6,11 +6,6 @@ import { prisma } from "../database";
 import { getTransacoesPeriodo } from "../utils/formatar_transacaoes";
 import { getResumoObrigacoesUsuario } from "../utils/obrigacoes";
 import { getCurrentUser } from "../utils/getUser";
-import { criarPayloadRelatorioAnalitico } from "../utils/relatorioAnalitico";
-import {
-  RelatorioAnaliticoServiceError,
-  solicitarRelatorioAnalitico,
-} from "../services/relatorioAnalitico";
 import {
   agruparPorCategoria,
   calcularBalanco,
@@ -61,9 +56,8 @@ export default {
         };
       });
 
-      // A janela contínua cobre os três meses anteriores e o período solicitado.
-      // Uma única coleta evita repetir consultas e permite reutilizar os mesmos
-      // registros no relatório legado e na análise Python.
+      // A janela contínua atende somente aos cálculos do relatório tradicional.
+      // Serviços analíticos sob demanda não são acionados por esta requisição.
       const inicioJanela = periodosAnteriores[2].dataInicio;
       const transacoesJanela = await getTransacoesPeriodo(
         usuario.id,
@@ -121,24 +115,6 @@ export default {
         timeZone,
       );
 
-      const payloadAnalitico = criarPayloadRelatorioAnalitico({
-        transacoes: transacoesJanela,
-        periodoSolicitado: {
-          inicio: inicioPeriodo,
-          fimExclusivo: fimPeriodo,
-        },
-        janelaAnalise: {
-          inicio: inicioJanela,
-          fimExclusivo: fimPeriodo,
-        },
-        timeZone,
-        referencia,
-      });
-
-      const relatorioAnalitico = await solicitarRelatorioAnalitico(
-        payloadAnalitico,
-      );
-
       return res.status(200).json({
         avanco,
         balancoPeriodo,
@@ -148,16 +124,8 @@ export default {
         patrimonio,
         categorias: dadosCategorias,
         transacoes: transacoesFormatadas,
-        relatorioAnalitico,
       });
     } catch (error) {
-      if (error instanceof RelatorioAnaliticoServiceError) {
-        return res.status(error.statusCode).json({
-          erro: "Falha ao gerar relatório analítico.",
-          mensagem: error.message,
-        });
-      }
-
       console.error(error);
       return res.status(500).json("Internal server error");
     }
