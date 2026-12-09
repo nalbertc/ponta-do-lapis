@@ -94,6 +94,47 @@ class TestPayloadRelatorioAnaliticoSchema(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PayloadRelatorioAnaliticoSchema.model_validate(dados)
 
+    def test_aceita_combinacoes_validas_de_tipo_e_estado(self):
+        combinacoes = [
+            ("receita", "realizada"),
+            ("receita", "futura"),
+            ("receita", "nao_realizada"),
+            ("receita", "projecao"),
+            ("receita", "inativa"),
+            ("despesa", "realizada"),
+            ("despesa", "futura"),
+            ("despesa", "pendente"),
+            ("despesa", "atrasada"),
+            ("despesa", "projecao"),
+            ("despesa", "inativa"),
+            ("transferencia", "transferencia"),
+        ]
+
+        for tipo, estado in combinacoes:
+            with self.subTest(tipo=tipo, estado=estado):
+                dados = payload_valido()
+                dados["transacoes"][0]["tipo"] = tipo
+                dados["transacoes"][0]["estado"] = estado
+                PayloadRelatorioAnaliticoSchema.model_validate(dados)
+
+    def test_rejeita_combinacoes_invalidas_de_tipo_e_estado(self):
+        combinacoes = [
+            ("receita", "pendente"),
+            ("receita", "atrasada"),
+            ("despesa", "nao_realizada"),
+            ("despesa", "transferencia"),
+            ("transferencia", "realizada"),
+            ("transferencia", "inativa"),
+        ]
+
+        for tipo, estado in combinacoes:
+            with self.subTest(tipo=tipo, estado=estado):
+                dados = payload_valido()
+                dados["transacoes"][0]["tipo"] = tipo
+                dados["transacoes"][0]["estado"] = estado
+                with self.assertRaises(ValidationError):
+                    PayloadRelatorioAnaliticoSchema.model_validate(dados)
+
 
 if __name__ == "__main__":
     unittest.main()
