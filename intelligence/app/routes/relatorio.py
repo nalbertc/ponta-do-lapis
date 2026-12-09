@@ -1,20 +1,15 @@
-"""Endpoint de recebimento do contrato analítico enviado pelo Node."""
+"""Endpoint autenticado para geração de relatórios financeiros analíticos."""
 
 import os
 import secrets
 
 from fastapi import APIRouter, Header, HTTPException, status
-from pydantic import BaseModel
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.categorias import calcular_despesas_por_categoria
+from app.services.relatorio.resumo import calcular_resumo_financeiro
 
 router = APIRouter()
-
-
-class RespostaRecebimentoRelatorio(BaseModel):
-    status: str
-    versaoContrato: str
-    quantidadeTransacoes: int
 
 
 def validar_token_interno(token_recebido: str | None) -> None:
@@ -39,19 +34,21 @@ def validar_token_interno(token_recebido: str | None) -> None:
 
 @router.post(
     "/relatorio-analitico",
-    response_model=RespostaRecebimentoRelatorio,
-    status_code=status.HTTP_202_ACCEPTED,
+    status_code=status.HTTP_200_OK,
 )
-def receber_relatorio_analitico(
+def gerar_relatorio_analitico(
     payload: PayloadRelatorioAnaliticoSchema,
     x_internal_token: str | None = Header(default=None, alias="X-Internal-Token"),
-) -> RespostaRecebimentoRelatorio:
+) -> dict:
+    """Valida a chamada e executa os cálculos determinísticos do relatório."""
     validar_token_interno(x_internal_token)
 
-    # Nesta etapa, apenas validamos e confirmamos o recebimento.
-    # A análise será implementada em um serviço separado na próxima etapa.
-    return RespostaRecebimentoRelatorio(
-        status="recebido",
-        versaoContrato=payload.versaoContrato,
-        quantidadeTransacoes=len(payload.transacoes),
-    )
+    resumo = calcular_resumo_financeiro(payload)
+    categorias = calcular_despesas_por_categoria(payload)
+
+    return {
+        "status": "concluido",
+        "versaoContrato": payload.versaoContrato,
+        "resumo": resumo,
+        "categorias": categorias,
+    }
