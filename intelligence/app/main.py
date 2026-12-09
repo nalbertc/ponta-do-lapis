@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database.conection import SessionLocal
-from app.routes import previsao, testes
+from app.routes import previsao, relatorio, testes
 
 app = FastAPI(
     title="API Financeira Python",
@@ -36,6 +36,7 @@ def get_db():
 # Suas rotas
 app.include_router(previsao.router)
 app.include_router(testes.router)
+app.include_router(relatorio.router)
 
 
 @app.get("/")
