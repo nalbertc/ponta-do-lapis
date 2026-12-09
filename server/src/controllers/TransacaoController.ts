@@ -309,7 +309,7 @@ export default {
       });
 
       const createtransacaoRequestBody = z.object({
-        valor: z.number(),
+        valor: z.number().positive(),
         descricao: z.string(),
         dataLancamento: z.coerce.date(),
       });
@@ -326,66 +326,96 @@ export default {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const conta = await prisma.conta.findFirst({
-        where: criarFiltroContaDoUsuario(contaId, user.id),
-      });
-
-      if (!conta) {
-        return res.status(404).json("Conta não encontrada");
-      }
-
-      if (Number(conta.valor) < valor) {
+      if (contaId === contaDestinoId) {
         return res
           .status(400)
-          .json("Vc não possui saldo suficiente para transferir");
+          .json("A conta de origem e destino devem ser diferentes");
       }
 
-      const contaDestino = await prisma.conta.findFirst({
-        where: criarFiltroContaDoUsuario(contaDestinoId, user.id),
+      const resultado = await prisma.$transaction(async (tx) => {
+        const contaOrigem = await tx.conta.findFirst({
+          where: criarFiltroContaDoUsuario(contaId, user.id),
+        });
+
+        if (!contaOrigem) {
+          return { status: "origem_nao_encontrada" as const };
+        }
+
+        const contaDestino = await tx.conta.findFirst({
+          where: criarFiltroContaDoUsuario(contaDestinoId, user.id),
+        });
+
+        if (!contaDestino) {
+          return { status: "destino_nao_encontrado" as const };
+        }
+
+        // O débito condicional é executado no banco. Assim, duas transferências
+        // concorrentes não conseguem gastar o mesmo saldo disponível.
+        const debito = await tx.conta.updateMany({
+          where: {
+            id: contaOrigem.id,
+            usuarioId: user.id,
+            valor: { gte: valor },
+          },
+          data: {
+            valor: { decrement: valor },
+          },
+        });
+
+        if (debito.count === 0) {
+          return { status: "saldo_insuficiente" as const };
+        }
+
+        const credito = await tx.conta.updateMany({
+          where: {
+            id: contaDestino.id,
+            usuarioId: user.id,
+          },
+          data: {
+            valor: { increment: valor },
+          },
+        });
+
+        if (credito.count !== 1) {
+          // Lançar erro provoca rollback também do débito.
+          throw new Error("Não foi possível creditar a conta de destino");
+        }
+
+        const novaTransferencia = await tx.transacao.create({
+          data: {
+            dataLancamento,
+            descricao,
+            pago: true,
+            tipo: "transferencia",
+            valor,
+            contaId: contaOrigem.id,
+            contaDestinoId: contaDestino.id,
+            usuarioId: user.id,
+          },
+        });
+
+        return {
+          status: "concluida" as const,
+          contaOrigem: contaOrigem.nome,
+          contaDestino: contaDestino.nome,
+          transferenciaId: novaTransferencia.id,
+        };
       });
 
-      if (!contaDestino) {
+      if (resultado.status === "origem_nao_encontrada" ||
+          resultado.status === "destino_nao_encontrado") {
         return res.status(404).json("Conta não encontrada");
       }
 
-      const novaTransferencia = await prisma.transacao.create({
-        data: {
-          dataLancamento,
-          descricao,
-          pago: true,
-          tipo: "transferencia",
-          valor,
-          contaId,
-          contaDestinoId,
-          usuarioId: user.id,
-        },
-        include: {
-          Conta: true,
-          ContaDestino: true,
-        },
-      });
-
-      await prisma.conta.update({
-        where: {
-          id: conta.id,
-        },
-        data: {
-          valor: Number(conta.valor) - valor,
-        },
-      });
-
-      await prisma.conta.update({
-        where: {
-          id: contaDestino.id,
-        },
-        data: {
-          valor: Number(contaDestino.valor) + valor,
-        },
-      });
+      if (resultado.status === "saldo_insuficiente") {
+        return res
+          .status(400)
+          .json("Você não possui saldo suficiente para transferir");
+      }
 
       return res.status(200).json({
-        contaOrigem: novaTransferencia.Conta.nome,
-        contaDestino: novaTransferencia.ContaDestino?.nome,
+        contaOrigem: resultado.contaOrigem,
+        contaDestino: resultado.contaDestino,
         valor,
         descricao,
         dataLancamento,
