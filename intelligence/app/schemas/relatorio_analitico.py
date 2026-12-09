@@ -112,6 +112,34 @@ class TransacaoRelatorioSchema(ContratoBase):
             raise ValueError("As datas devem conter informação de fuso horário")
         return valor
 
+    @model_validator(mode="after")
+    def validar_combinacao_tipo_estado(self):
+        combinacoes_validas = {
+            "receita": {
+                "realizada",
+                "futura",
+                "nao_realizada",
+                "projecao",
+                "inativa",
+            },
+            "despesa": {
+                "realizada",
+                "futura",
+                "pendente",
+                "atrasada",
+                "projecao",
+                "inativa",
+            },
+            "transferencia": {"transferencia"},
+        }
+
+        if self.estado not in combinacoes_validas[self.tipo]:
+            raise ValueError(
+                f"Combinação inválida de tipo e estado: "
+                f"{self.tipo}/{self.estado}"
+            )
+        return self
+
 
 class PayloadRelatorioAnaliticoSchema(ContratoBase):
     versaoContrato: Literal["1.0"]
