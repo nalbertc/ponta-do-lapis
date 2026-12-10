@@ -528,14 +528,14 @@ export default {
           return res.status(400).json("Estado de pagamento não informado");
         }
 
+        if (transacao.pago === pago) {
+          return res.status(400).json("Operação já realizada");
+        }
+
         if (transacao.tipo === TipoTransacao.transferencia) {
           return res.status(400).json(
             "O estado de uma transferência não pode ser alterado por esta operação",
           );
-        }
-
-        if (transacao.pago === pago) {
-          return res.status(400).json("Operação já realizada");
         }
 
         const resultado = await prisma.$transaction(async (tx) => {
