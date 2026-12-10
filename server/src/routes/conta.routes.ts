@@ -4,7 +4,7 @@ import { ensureAuthenticated } from "../middlewares/authentication";
 
 export const contaRoutes = Router();
 
-contaRoutes.get("/", ContaController.getAllContas);
+contaRoutes.get("/", ensureAuthenticated, ContaController.getAllContas);
 contaRoutes.get(
   "/usuario",
   ensureAuthenticated,
