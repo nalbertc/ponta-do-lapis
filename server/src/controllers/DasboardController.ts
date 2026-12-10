@@ -40,11 +40,19 @@ export default {
 
     try {
       const usuario = await getCurrentUser(req);
-      const {
-        dataInicio = startOfMonth(new Date()).toISOString(),
-        dataFim = startOfMonth(addMonths(new Date(), 1)).toISOString(),
-        timeZone = "UTC",
-      } = createIntervaloReqQuery.parse(req.query);
+      const parametros = createIntervaloReqQuery.parse(req.query);
+      const timeZone = parametros.timeZone ?? "UTC";
+      const referencia = new Date();
+      const referenciaLocal = toZonedTime(referencia, timeZone);
+      const dataInicio = parametros.dataInicio
+        ? new Date(parametros.dataInicio)
+        : fromZonedTime(startOfMonth(referenciaLocal), timeZone);
+      const dataFim = parametros.dataFim
+        ? new Date(parametros.dataFim)
+        : fromZonedTime(
+            startOfMonth(addMonths(referenciaLocal, 1)),
+            timeZone,
+          );
 
       if (!usuario) {
         return res.status(404).json("Usuário não encontrado");
@@ -52,8 +60,8 @@ export default {
 
       const transacoesFormatadas = await getTransacoesPeriodo(
         usuario.id,
-        new Date(dataInicio),
-        new Date(dataFim),
+        dataInicio,
+        dataFim,
       );
 
       const contas = await prisma.conta.findMany({
@@ -105,10 +113,14 @@ export default {
         },
       });
 
-      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas, new Date(), timeZone);
+      const balancoPeriodo = calcularValorTransacoes(
+        transacoesFormatadas,
+        referencia,
+        timeZone,
+      );
       const obrigacoesPeriodo = resumirObrigacoes(
         transacoesFormatadas,
-        new Date(),
+        referencia,
         timeZone,
       );
 
@@ -116,6 +128,7 @@ export default {
         transacoesFormatadas,
         usuario.id,
         timeZone,
+        referencia,
       );
 
       const dadosCategorias = agruparPorCategoria(
@@ -167,7 +180,13 @@ export default {
         });
       });
 
-      const isf = await calcularISF(usuario.id, avanco.meses, patrimonio, timeZone);
+      const isf = await calcularISF(
+        usuario.id,
+        avanco.meses,
+        patrimonio,
+        timeZone,
+        referencia,
+      );
 
       return res.status(200).json({
         isf,
@@ -407,6 +426,7 @@ const despesasFuturas6Meses = async (
   transacoesMes: (EntradaFinanceira & { valor: number })[],
   usuarioID: string,
   timeZone = "UTC",
+  referencia = new Date(),
 ) => {
   const sortedTransactions = transacoesMes?.sort(
     (a, b) =>
@@ -429,7 +449,7 @@ const despesasFuturas6Meses = async (
 
     const estado = classificarEstadoFinanceiro(
       transaction,
-      new Date(),
+      referencia,
       timeZone,
     ).estado;
     if (
@@ -544,8 +564,9 @@ export async function calcularISF(
   },
   saldo: number,
   timeZone = "UTC",
+  referencia = new Date(),
 ) {
-  const agoraLocal = toZonedTime(new Date(), timeZone);
+  const agoraLocal = toZonedTime(referencia, timeZone);
   const inicioMes = fromZonedTime(startOfMonth(agoraLocal), timeZone);
   const inicioProximoMes = fromZonedTime(
     startOfMonth(addMonths(agoraLocal, 1)),
@@ -558,7 +579,7 @@ export async function calcularISF(
     inicioProximoMes,
   );
 
-  const balanco = calcularValorTransacoes(transacoes, new Date(), timeZone);
+  const balanco = calcularValorTransacoes(transacoes, referencia, timeZone);
 
   function calcularIMR(valor: {
     valorReceitas: number;
@@ -633,7 +654,7 @@ export async function calcularISF(
   }
 
   async function calcularIPF() {
-    const agoraLocal = toZonedTime(new Date(), timeZone);
+    const agoraLocal = toZonedTime(referencia, timeZone);
     const inicioPeriodo = fromZonedTime(endOfMonth(agoraLocal), timeZone);
     const fimPeriodo = fromZonedTime(
       startOfMonth(addMonths(agoraLocal, 7)),
@@ -647,7 +668,12 @@ export async function calcularISF(
       timeZone,
     );
 
-    const avanco = await despesasFuturas6Meses(transacoes, usuarioId, timeZone);
+    const avanco = await despesasFuturas6Meses(
+      transacoes,
+      usuarioId,
+      timeZone,
+      referencia,
+    );
 
     const totalReceitasAgendadas = avanco.meses.receitas.reduce(
       (acumulador, numero) => acumulador + numero,
