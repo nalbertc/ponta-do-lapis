@@ -1,6 +1,7 @@
 import {
   Agendamento,
   ClassificacaoMovimentacao,
+  Prisma,
   Conta,
   Repeticao,
   TipoTransacao,
@@ -942,6 +943,10 @@ export default {
           status: "excluida" as const,
           ocorrenciasPreservadas: agendamentos.filter((item) => item.pago).length,
         };
+      }, {
+        // Evita que uma confirmação de pagamento concorrente seja apagada
+        // sem conversão para o histórico independente.
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       });
 
       if (resultado.status === "nao_encontrada") {
