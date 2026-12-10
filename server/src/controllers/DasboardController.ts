@@ -14,8 +14,11 @@ import { resumirObrigacoes } from "../utils/obrigacoes";
 import { classificarEstadoFinanceiro } from "../utils/estadoFinanceiro";
 import type { EntradaFinanceira } from "../utils/estadoFinanceiro";
 
-function getStartOfLastSixMonths(timeZone: string): Date {
-  const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
+function getStartOfLastSixMonths(
+  timeZone: string,
+  referencia = new Date(),
+): Date {
+  const referenciaLocal = toZonedTime(referencia, timeZone);
   const inicioLocal = startOfMonth(subMonths(referenciaLocal, 11));
   return fromZonedTime(inicioLocal, timeZone);
 }
@@ -277,8 +280,9 @@ export const processTransactions = async (
   transacoesMes: ITransacaoFormatada[],
   usuarioID: string,
   timeZone = "UTC",
+  referencia = new Date(),
 ) => {
-  const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
+  const referenciaLocal = toZonedTime(referencia, timeZone);
   const fimHistorico = fromZonedTime(
     startOfMonth(addMonths(referenciaLocal, 1)),
     timeZone,
@@ -286,7 +290,7 @@ export const processTransactions = async (
 
   const transacoes = await getTransacoesPeriodo(
     usuarioID,
-    getStartOfLastSixMonths(timeZone),
+    getStartOfLastSixMonths(timeZone, referencia),
     fimHistorico,
   );
 
@@ -309,7 +313,7 @@ export const processTransactions = async (
     { receitas: number; despesas: number }
   >();
 
-  const referenciaClassificacao = new Date();
+  const referenciaClassificacao = referencia;
 
   sortedTransactions.forEach((transaction) => {
     const estado = classificarEstadoFinanceiro(
