@@ -565,3 +565,34 @@ test("totais financeiros excluem transferências e marcadores de recorrência in
     projecao: 70,
   });
 });
+
+test("agrupa por categoria somente receitas recebidas e despesas realizadas no timezone informado", () => {
+  const referencia = new Date("2025-01-10T15:00:00.000Z");
+  const transacoes = [
+    { id: "receita-realizada", tipo: "receita", valor: 200, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "receitas", categoria: "Salário" },
+    { id: "despesa-realizada", tipo: "despesa", valor: 80, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "despesa-pendente", tipo: "despesa", valor: 30, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), pagarAte: new Date("2025-01-10T23:59:59.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "despesa-atrasada", tipo: "despesa", valor: 25, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-05T12:00:00.000Z"), pagarAte: new Date("2025-01-08T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "despesa-futura", tipo: "despesa", valor: 40, pago: false, origem: "agendamento", dataLancamento: new Date("2025-01-12T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "receita-nao-realizada", tipo: "receita", valor: 50, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "receitas", categoria: "Salário" },
+    { id: "projecao", tipo: "despesa", valor: 60, pago: false, origem: "projecao", dataLancamento: new Date("2025-01-15T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "transferencia", tipo: "transferencia", valor: 500, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "inativa", tipo: "despesa", valor: 90, pago: false, ativa: false, origem: "agendamento", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+  ] as unknown as ITransacaoFormatada[];
+
+  const resultado = agruparPorCategoria(
+    transacoes,
+    [],
+    referencia,
+    "America/Sao_Paulo",
+  );
+
+  assert.deepEqual(
+    resultado.map(({ id, valor, tipo }) => ({ id, valor, tipo })),
+    [
+      { id: "receitas", valor: 200, tipo: "receita" },
+      { id: "despesas", valor: 80, tipo: "despesa" },
+    ],
+  );
+});
+
