@@ -44,7 +44,7 @@ export function Dashboard() {
   const [dashboard, setDashboard] = useState<IDashboard>({} as IDashboard)
   const [transacaoTipo, setTransacaoTipo] = useState<"despesa" | "receita">("despesa")
   const [selectAvanco, setSelectAvanco] = useState<"meses" | "dias">("meses")
-  const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date("2025-12-20"))));
+  const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date())));
   const [dataFim, _setDataFim] = useState(toLocalDateTimeString(endOfMonth(new Date())));
   const { notifications, setNumberNotif } = useGlobal()
 
