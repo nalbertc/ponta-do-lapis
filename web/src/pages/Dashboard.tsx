@@ -96,8 +96,8 @@ export function Dashboard() {
         break;
 
       case "semana":
-        _setDataInicio(toLocalDateTimeString(startOfWeek(subPeriod(start))));
-        _setDataFim(toLocalDateTimeString(endOfWeek(subPeriod(end))));
+        _setDataInicio(toLocalDateTimeString(startOfWeek(subPeriod(start), { weekStartsOn: 1 })));
+        _setDataFim(toLocalDateTimeString(endOfWeek(subPeriod(end), { weekStartsOn: 1 })));
         setCurrentDate(subPeriod(currentDate));
         break;
 
@@ -133,8 +133,8 @@ export function Dashboard() {
         break;
 
       case "semana":
-        _setDataInicio(toLocalDateTimeString(startOfWeek(addPeriod(start))));
-        _setDataFim(toLocalDateTimeString(endOfWeek(addPeriod(end))));
+        _setDataInicio(toLocalDateTimeString(startOfWeek(addPeriod(start), { weekStartsOn: 1 })));
+        _setDataFim(toLocalDateTimeString(endOfWeek(addPeriod(end), { weekStartsOn: 1 })));
         setCurrentDate(addPeriod(currentDate));
         break;
 
@@ -206,21 +206,25 @@ export function Dashboard() {
                   <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("ano")
+                      setCurrentDate(new Date())
                       _setDataInicio(toLocalDateTimeString(startOfYear(new Date())))
                       _setDataFim(toLocalDateTimeString(endOfYear(new Date())))
                     }}>12m</button>
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("mes")
+                      setCurrentDate(new Date())
                       _setDataInicio(toLocalDateTimeString(startOfMonth(new Date())))
                       _setDataFim(toLocalDateTimeString(endOfMonth(new Date())))
                     }}>30d</button>
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("semana")
-                      _setDataInicio(toLocalDateTimeString(startOfWeek(new Date())))
-                      _setDataFim(toLocalDateTimeString(endOfWeek(new Date())))
+                      setCurrentDate(new Date())
+                      _setDataInicio(toLocalDateTimeString(startOfWeek(new Date(), { weekStartsOn: 1 })))
+                      _setDataFim(toLocalDateTimeString(endOfWeek(new Date(), { weekStartsOn: 1 })))
                     }}>7d</button>
                     <button className="w-full flex items-center justify-center px-2" onClick={() => {
                       setPeriodType("dia")
+                      setCurrentDate(new Date())
                       _setDataInicio(toLocalDateTimeString(startOfDay(new Date())))
                       _setDataFim(toLocalDateTimeString(endOfDay(new Date())))
                     }}>24h</button>
