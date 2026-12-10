@@ -42,8 +42,9 @@ model Usuario {
 model Transacao {
   id        String        @id @default(uuid())
   tipo      TipoTransacao
-  valor     Decimal
-  descricao String
+  valor       Decimal
+  valorCompra Decimal?
+  descricao   String
   pago      Boolean
 
   dataLancamento DateTime
