@@ -254,6 +254,9 @@ export default {
             dataLancamento,
             pago: pagoEfetivo,
             dataPagamento: pagoEfetivo ? dataLancamento : null,
+            // Guarda o valor total original da compra no cartão, mesmo quando parcelada.
+            valorCompra:
+              conta.ehCartao && tipo === TipoTransacao.despesa ? valor : null,
             usuarioId: user.id,
             contaId: conta.id,
             categoriaId: categoria.id,
@@ -787,211 +790,177 @@ export default {
 
   async deletarTransacao(req: Request, res: Response) {
     try {
-      const updateTransactionRequestParams = z.object({
-        transacaoId: z.string(),
-      });
-
-      const { transacaoId } = updateTransactionRequestParams.parse(req.params);
+      const params = z.object({ transacaoId: z.string() });
+      const { transacaoId } = params.parse(req.params);
       const user = await getCurrentUser(req);
+
       if (!user) {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      // return res.status(200).json(transacaoId);
-
-      async function buscarTransacao(
-        idProcurado: string,
-      ): Promise<Trans | Agend | null> {
-        const transacao = await prisma.transacao.findFirst({
-          where: { id: idProcurado, usuarioId: user.id },
-          include: { Agendamentos: true, Conta: true },
-        });
-
-        if (transacao) return transacao;
-
-        const agendamento = await prisma.agendamento.findFirst({
-          where: {
-            id: idProcurado,
-            Transacao: { usuarioId: user.id },
-          },
-          include: {
-            Transacao: { include: { Conta: true } },
-          },
-        });
-
-        return agendamento || null;
-      }
-
-      const itemEncontrado = await buscarTransacao(transacaoId);
-
-      if (!itemEncontrado) {
-        return res.status(404).json("Transação não encontrada");
-      }
-
-      async function atualizarValorConta(
-        contaId: string,
-        valorAtual: number,
-        valorTransacao: number,
-        tipoTransacao: TipoTransacao,
-        pago: boolean,
-        contaDestinoId?: string | null,
-      ) {
-        // Define o multiplicador da operação
-        if (
-          tipoTransacao === TipoTransacao.receita ||
-          tipoTransacao === TipoTransacao.despesa
-        ) {
-          const operacao = tipoTransacao === TipoTransacao.receita ? -1 : 1;
-
-          const novoValor = pago
-            ? valorAtual + valorTransacao * operacao
-            : valorAtual;
-
-          await prisma.conta.update({
-            where: { id: contaId },
-            data: { valor: novoValor },
-          });
-
-          return;
-        }
-
-        if (tipoTransacao === TipoTransacao.transferencia) {
-          if (!contaDestinoId) {
-            throw new Error("Transferência precisa de conta destino");
-          }
-
-          // Conta de origem → perde dinheiro
-          const contaOrigem = await prisma.conta.findUnique({
-            where: { id: contaId },
-          });
-          // Conta destino → recebe dinheiro
-          const contaDestino = await prisma.conta.findUnique({
-            where: { id: contaDestinoId },
-          });
-
-          if (!contaOrigem || !contaDestino) {
-            throw new Error("Conta origem ou destino não encontrada.");
-          }
-
-          // Se foi pago: atualiza
-          // Se NÃO foi pago: tudo permanece igual (sem alteração)
-          if (pago) {
-            const novoValorOrigem = Number(contaOrigem.valor) + valorTransacao;
-            const novoValorDestino =
-              Number(contaDestino.valor) - valorTransacao;
-
-            await prisma.$transaction([
-              prisma.conta.update({
-                where: { id: contaId },
-                data: { valor: novoValorOrigem },
-              }),
-              prisma.conta.update({
-                where: { id: contaDestinoId },
-                data: { valor: novoValorDestino },
-              }),
-            ]);
-          }
-
-          return;
-        }
-      }
-
-      if ("tipo" in itemEncontrado) {
-        const transacao = itemEncontrado as Trans;
-
-        const transacaoAtualizada = await prisma.transacao.delete({
-          where: { id: transacao.id },
+      const resultado = await prisma.$transaction(async (tx) => {
+        const transacao = await tx.transacao.findFirst({
+          where: { id: transacaoId, usuarioId: user.id },
           include: { Conta: true },
         });
 
-        await atualizarValorConta(
-          transacaoAtualizada.Conta.id,
-          Number(transacaoAtualizada.Conta.valor),
-          Number(transacaoAtualizada.valor),
-          transacaoAtualizada.tipo,
-          transacao.pago,
-          transacaoAtualizada.contaDestinoId,
-        );
+        if (!transacao) {
+          const agendamento = await tx.agendamento.findFirst({
+            where: {
+              id: transacaoId,
+              Transacao: { usuarioId: user.id },
+            },
+            select: { id: true },
+          });
 
-        return res.status(200).json("Transação deletada");
+          return agendamento
+            ? { status: "agendamento_nao_suportado" as const }
+            : { status: "nao_encontrada" as const };
+        }
+
+        const agendamentos = await tx.agendamento.findMany({
+          where: { transacaoId: transacao.id },
+          orderBy: { proximaExecucao: "asc" },
+        });
+
+        const conta = transacao.Conta;
+        const ehDespesaCartao =
+          conta.ehCartao && transacao.tipo === TipoTransacao.despesa;
+
+        // Registros antigos com recorrência podem conter apenas o valor da parcela.
+        // Sem o total original, não é seguro estimar a restauração do limite.
+        const valorCompraCartao = ehDespesaCartao
+          ? transacao.valorCompra ??
+            (agendamentos.length === 0 ? transacao.valor : null)
+          : null;
+
+        if (ehDespesaCartao && valorCompraCartao === null) {
+          return { status: "valor_original_indisponivel" as const };
+        }
+
+        // Preserva cada ocorrência paga como transação independente.
+        // O saldo não é movimentado novamente: a movimentação já ocorreu
+        // quando o agendamento foi marcado como pago.
+        for (const agendamento of agendamentos) {
+          if (!agendamento.pago) continue;
+
+          await tx.transacao.create({
+            data: {
+              tipo: transacao.tipo,
+              valor: agendamento.valor,
+              descricao: transacao.descricao,
+              pago: true,
+              dataLancamento: agendamento.proximaExecucao,
+              pagarAte: agendamento.pagarAte,
+              dataPagamento: agendamento.dataPagamento,
+              usuarioId: transacao.usuarioId,
+              contaId: transacao.contaId,
+              categoriaId: transacao.categoriaId,
+              subCategoriaId: transacao.subCategoriaId,
+              classificacao: transacao.classificacao,
+            },
+          });
+        }
+
+        // Remove todos os agendamentos, pagos ou futuros, e suas ligações
+        // predecessor/sucessor antes de excluir a transação-pai.
+        await tx.agendamento.deleteMany({
+          where: { transacaoId: transacao.id },
+        });
+
+        if (ehDespesaCartao && valorCompraCartao !== null) {
+          // O cadastro consumiu o limite pelo valor total da compra,
+          // não pelo valor individual de cada parcela.
+          const restauracao = await tx.conta.updateMany({
+            where: { id: conta.id, usuarioId: user.id },
+            data: { valor: { increment: valorCompraCartao } },
+          });
+
+          if (restauracao.count !== 1) {
+            throw new Error("Não foi possível restaurar o limite do cartão");
+          }
+        } else if (!conta.ehCartao && transacao.pago) {
+          const operacao =
+            transacao.tipo === TipoTransacao.receita
+              ? { decrement: transacao.valor }
+              : transacao.tipo === TipoTransacao.despesa
+                ? { increment: transacao.valor }
+                : null;
+
+          if (operacao) {
+            const estorno = await tx.conta.updateMany({
+              where: { id: conta.id, usuarioId: user.id },
+              data: { valor: operacao },
+            });
+
+            if (estorno.count !== 1) {
+              throw new Error("Não foi possível estornar a movimentação da conta");
+            }
+          }
+        } else if (
+          transacao.tipo === TipoTransacao.transferencia &&
+          transacao.pago
+        ) {
+          if (!transacao.contaDestinoId) {
+            throw new Error("Transferência sem conta de destino");
+          }
+
+          const contaDestino = await tx.conta.findFirst({
+            where: {
+              id: transacao.contaDestinoId,
+              usuarioId: user.id,
+            },
+            select: { id: true },
+          });
+
+          if (!contaDestino) {
+            throw new Error("Conta de destino não encontrada");
+          }
+
+          const [estornoOrigem, estornoDestino] = await Promise.all([
+            tx.conta.updateMany({
+              where: { id: conta.id, usuarioId: user.id },
+              data: { valor: { increment: transacao.valor } },
+            }),
+            tx.conta.updateMany({
+              where: { id: contaDestino.id, usuarioId: user.id },
+              data: { valor: { decrement: transacao.valor } },
+            }),
+          ]);
+
+          if (estornoOrigem.count !== 1 || estornoDestino.count !== 1) {
+            throw new Error("Não foi possível estornar a transferência");
+          }
+        }
+
+        await tx.transacao.delete({
+          where: { id: transacao.id },
+        });
+
+        return {
+          status: "excluida" as const,
+          ocorrenciasPreservadas: agendamentos.filter((item) => item.pago).length,
+        };
+      });
+
+      if (resultado.status === "nao_encontrada") {
+        return res.status(404).json("Transação não encontrada");
       }
 
-      // if ("frequencia" in itemEncontrado) {
-      //   const agendamento = itemEncontrado as Agend;
+      if (resultado.status === "agendamento_nao_suportado") {
+        return res.status(400).json("Exclusão individual de agendamento não está disponível");
+      }
 
-      //   const agendamentoAtualizado = await prisma.agendamento.update({
-      //     where: { id: agendamento.id },
-      //     data: { pago },
-      //     include: {
-      //       Transacao: { include: { Conta: true } },
-      //     },
-      //   });
+      if (resultado.status === "valor_original_indisponivel") {
+        return res.status(409).json(
+          "Não é possível excluir esta compra parcelada no cartão com segurança: o valor total original não está registrado.",
+        );
+      }
 
-      //   await atualizarValorConta(
-      //     agendamentoAtualizado.Transacao.Conta.id,
-      //     Number(agendamentoAtualizado.Transacao.Conta.valor),
-      //     Number(agendamentoAtualizado.Transacao.valor),
-      //     agendamentoAtualizado.Transacao.tipo,
-      //     agendamentoAtualizado.pago
-      //   );
-      //   // if (agendamentoAtualizado.pago !== pago) {
-      //   // }
-
-      //   const agendamentosComReferencia = await prisma.agendamento.findFirst({
-      //     where: {
-      //       agendamentoAnteriorId: agendamento.id,
-      //     },
-      //   });
-
-      //   const novaDataExecucao = calcularProximaExecucaoAgendamento(
-      //     agendamento.frequencia,
-      //     agendamento.proximaExecucao
-      //   );
-
-      //   // nao proseguir para criar novo agendamento se já existir uma referencia ao agendamento atual
-      //   if (
-      //     agendamentosComReferencia ||
-      //     (agendamento.repetirAte && novaDataExecucao > agendamento.repetirAte)
-      //   ) {
-      //     return res.status(200).json({ agendamento });
-      //   }
-
-      //   if (pago) {
-      //     const novaAtivacao =
-      //       agendamento.repetirAte && novaDataExecucao > agendamento.repetirAte
-      //         ? false
-      //         : true;
-
-      //     // Criação de novo agendamento referenciando o anterior
-      //     const proximoAgendamento = await prisma.agendamento.create({
-      //       data: {
-      //         proximaExecucao: novaDataExecucao,
-      //         ativa: novaAtivacao,
-      //         valor: agendamento.valor,
-      //         frequencia: agendamento.frequencia,
-      //         transacaoId: agendamento.transacaoId,
-      //         repetirAte: agendamento.repetirAte,
-      //         agendamentoAnteriorId: agendamento.id, // Relaciona o novo agendamento ao anterior
-      //       },
-      //     });
-
-      //     // atualizando o agendamento anterior com o id do proximo agendamento
-      //     await prisma.agendamento.update({
-      //       where: {
-      //         id: agendamento.id,
-      //       },
-      //       data: {
-      //         proximoAgendamentoId: proximoAgendamento.id,
-      //       },
-      //     });
-
-      //     return res
-      //       .status(200)
-      //       .json("Agendamento atualizado e novo agendamento criado");
-      //   }
-      // }
-
-      return res.status(400).json("Tipo de transação/agendamento inválido");
+      return res.status(200).json({
+        mensagem: "Transação e recorrência excluídas; ocorrências pagas preservadas.",
+        ocorrenciasPreservadas: resultado.ocorrenciasPreservadas,
+      });
     } catch (error) {
       console.error(error);
       return res.status(500).json("Erro interno do servidor");
