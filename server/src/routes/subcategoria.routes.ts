@@ -4,7 +4,7 @@ import { ensureAuthenticated } from "../middlewares/authentication";
 
 export const subCategoriaRoutes = Router();
 
-subCategoriaRoutes.get("/", SubcategoriaControoler.getAllSubCategorias);
+subCategoriaRoutes.get("/", ensureAuthenticated, SubcategoriaControoler.getAllSubCategorias);
 subCategoriaRoutes.get(
   "/usuario",
   ensureAuthenticated,
