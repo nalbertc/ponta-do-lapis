@@ -6,7 +6,16 @@ import { getCurrentUser } from "../utils/getUser";
 export default {
   async getAllSubCategorias(req: Request, res: Response) {
     try {
+      const user = await getCurrentUser(req);
+
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
       const subCategorias = await prisma.subCategoria.findMany({
+        where: {
+          usuarioId: user.id,
+        },
         include: {
           Categoria: true,
         },
@@ -44,27 +53,28 @@ export default {
 
   async visualizarSubcategoria(req: Request, res: Response) {
     try {
-      const getSubcategoriaRequestParams = z.object({
-        subcategoriaId: z.string(),
-      });
+      const { subcategoriaId } = z.object({ subcategoriaId: z.string() }).parse(req.params);
+      const user = await getCurrentUser(req);
 
-      const { subcategoriaId } = getSubcategoriaRequestParams.parse(req.params);
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
 
-      const subCategorias = await prisma.subCategoria.findUnique({
+      const subCategoria = await prisma.subCategoria.findFirst({
         where: {
           id: subcategoriaId,
+          usuarioId: user.id,
         },
         include: {
           Categoria: true,
-          Transacao: true,
-          Usuario: true,
         },
       });
 
-      if (!subCategorias) {
+      if (!subCategoria) {
         return res.status(404).json("Subcategoria não encontrada");
       }
-      return res.status(200).json(subCategorias);
+
+      return res.status(200).json(subCategoria);
     } catch (error) {
       console.error(error);
       return res.status(500).json("Internal server error");
@@ -88,16 +98,19 @@ export default {
       );
 
       const { categoriaId } = createSubcategoriaRequestParams.parse(req.params);
-
       const user = await getCurrentUser(req);
 
       if (!user) {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const categoria = await prisma.categoria.findUnique({
+      const categoria = await prisma.categoria.findFirst({
         where: {
           id: categoriaId,
+          OR: [{ usuarioId: user.id }, { usuarioId: null }],
+        },
+        select: {
+          id: true,
         },
       });
 
@@ -105,7 +118,7 @@ export default {
         return res.status(404).json("Categoria não encontrada");
       }
 
-      const novaSubcategoria = await prisma.subCategoria.create({
+      await prisma.subCategoria.create({
         data: {
           nome,
           descricao,
