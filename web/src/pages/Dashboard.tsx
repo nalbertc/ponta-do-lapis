@@ -73,12 +73,16 @@ export function Dashboard() {
     };
   }, [dataInicio, dataFim, refresh]);
 
+  const quantidadeInsights = dashboard?.insights?.length ?? 0;
+
+  useEffect(() => {
+    setNumberNotif(quantidadeInsights);
+  }, [quantidadeInsights, setNumberNotif]);
+
   // -------------------------------------------
   const [periodType, setPeriodType] = useState<PeriodType>("mes");
   const [currentDate, setCurrentDate] = useState(new Date());
   const { contas } = useDados()
-
-  setNumberNotif(dashboard?.insights?.length)
 
   const handlePrevious = () => {
     const start = parseLocalDate(dataInicio);
