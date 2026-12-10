@@ -521,86 +521,82 @@ export default {
         return res.status(404).json("Transação não encontrada");
       }
 
-      async function atualizarValorConta(
-        contaId: string,
-        valorAtual: number,
-        valorTransacao: number,
-        tipoTransacao: TipoTransacao,
-        pago: boolean,
-      ) {
-        const conta = await prisma.conta.findUnique({
-          where: {
-            id: contaId,
-          },
-        });
-
-        if (conta) {
-          let novoValor = valorAtual;
-
-          if (conta.ehCartao) {
-            if (tipoTransacao === TipoTransacao.despesa) {
-              novoValor = pago
-                ? valorAtual + valorTransacao // pagou → limite volta
-                : valorAtual - valorTransacao; // desmarcou → limite diminui
-            }
-          } else {
-            // 🔹 CONTA NORMAL
-            if (tipoTransacao === TipoTransacao.receita) {
-              novoValor = pago
-                ? valorAtual + valorTransacao
-                : valorAtual - valorTransacao;
-            }
-
-            if (tipoTransacao === TipoTransacao.despesa) {
-              novoValor = pago
-                ? valorAtual - valorTransacao
-                : valorAtual + valorTransacao;
-            }
-          }
-
-          await prisma.conta.update({
-            where: { id: contaId },
-            data: { valor: novoValor },
-          });
-        }
-
-        // const novoValor =
-        //   tipoTransacao === TipoTransacao.receita
-        //     ? pago
-        //       ? valorAtual + valorTransacao
-        //       : valorAtual - valorTransacao
-        //     : tipoTransacao === TipoTransacao.despesa
-        //     ? pago
-        //       ? valorAtual - valorTransacao
-        //       : valorAtual + valorTransacao
-        //     : valorAtual;
-
-        // await prisma.conta.update({
-        //   where: { id: contaId },
-        //   data: { valor: novoValor },
-        // });
-      }
-
       if ("tipo" in itemEncontrado) {
         const transacao = itemEncontrado as Trans;
+
+        if (pago === undefined) {
+          return res.status(400).json("Estado de pagamento não informado");
+        }
+
+        if (transacao.tipo === TipoTransacao.transferencia) {
+          return res.status(400).json(
+            "O estado de uma transferência não pode ser alterado por esta operação",
+          );
+        }
 
         if (transacao.pago === pago) {
           return res.status(400).json("Operação já realizada");
         }
 
-        const transacaoAtualizada = await prisma.transacao.update({
-          where: { id: transacao.id },
-          data: { pago, dataPagamento: pago ? new Date() : null },
-          include: { Conta: true },
+        const resultado = await prisma.$transaction(async (tx) => {
+          // A atualização condicional garante que apenas uma requisição concorrente
+          // aplique a transição de pagamento e o respectivo movimento financeiro.
+          const atualizacao = await tx.transacao.updateMany({
+            where: {
+              id: transacao.id,
+              usuarioId: user.id,
+              pago: transacao.pago,
+            },
+            data: {
+              pago,
+              dataPagamento: pago ? new Date() : null,
+            },
+          });
+
+          if (atualizacao.count !== 1) {
+            return { status: "ja_atualizada" as const };
+          }
+
+          const conta = transacao.Conta;
+          let operacaoSaldo: "increment" | "decrement" | null = null;
+
+          if (conta.ehCartao && transacao.tipo === TipoTransacao.despesa) {
+            // Compra no cartão reduz o limite no cadastro; pagar a fatura
+            // devolve o limite correspondente à parcela registrada.
+            operacaoSaldo = pago ? "increment" : "decrement";
+          } else if (!conta.ehCartao && transacao.tipo === TipoTransacao.receita) {
+            operacaoSaldo = pago ? "increment" : "decrement";
+          } else if (!conta.ehCartao && transacao.tipo === TipoTransacao.despesa) {
+            operacaoSaldo = pago ? "decrement" : "increment";
+          }
+
+          if (operacaoSaldo) {
+            const atualizacaoConta = await tx.conta.updateMany({
+              where: {
+                id: conta.id,
+                usuarioId: user.id,
+              },
+              data: {
+                valor:
+                  operacaoSaldo === "increment"
+                    ? { increment: transacao.valor }
+                    : { decrement: transacao.valor },
+              },
+            });
+
+            if (atualizacaoConta.count !== 1) {
+              throw new Error("Não foi possível atualizar o saldo da conta");
+            }
+          }
+
+          return { status: "atualizada" as const };
+        }, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         });
 
-        await atualizarValorConta(
-          transacaoAtualizada.Conta.id,
-          Number(transacaoAtualizada.Conta.valor),
-          Number(transacaoAtualizada.valor),
-          transacaoAtualizada.tipo,
-          pago!,
-        );
+        if (resultado.status === "ja_atualizada") {
+          return res.status(400).json("Operação já realizada");
+        }
 
         return res.status(200).json("Transação atualizada");
       }
