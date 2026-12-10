@@ -8,11 +8,29 @@ import { getCurrentUser } from "../utils/getUser";
 export default {
   async getAllUsers(req: Request, res: Response) {
     try {
+      const user = await getCurrentUser(req);
+
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
       const usuarios = await prisma.usuario.findMany({
-        include: {
+        where: {
+          id: user.id,
+        },
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          sexo: true,
+          nascimento: true,
+          descricao: true,
+          dataCriacao: true,
+          dataAtualizacao: true,
           contas: true,
         },
       });
+
       return res.status(200).json(usuarios);
     } catch (error) {
       console.error(error);
@@ -45,7 +63,7 @@ export default {
 
       const senhaEncriptada = await encriptPassword(senha);
 
-      const user = await prisma.usuario.create({
+      await prisma.usuario.create({
         data: {
           nome,
           email,
@@ -82,7 +100,15 @@ export default {
         where: {
           id: getUser.id,
         },
-        include: {
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          sexo: true,
+          nascimento: true,
+          descricao: true,
+          dataCriacao: true,
+          dataAtualizacao: true,
           contas: true,
           categorias: true,
           metas: true,
