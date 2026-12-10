@@ -4,7 +4,7 @@ import { ensureAuthenticated } from "../middlewares/authentication";
 
 export const metasRoutes = Router();
 
-metasRoutes.get("/", MetaController.getAllmetas);
+metasRoutes.get("/", ensureAuthenticated, MetaController.getAllmetas);
 
 metasRoutes.get(
   "/usuario",
