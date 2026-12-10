@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 import { getTransacoesPeriodo, ITransacaoFormatada } from "../src/utils/formatar_transacaoes";
 import {
   agruparPorCategoria,
+  agruparTransacoesPorDia,
   calcularValorTransacoes,
 } from "../src/controllers/DasboardController";
 
@@ -596,3 +597,38 @@ test("agrupa por categoria somente receitas recebidas e despesas realizadas no t
   );
 });
 
+test("mantém dias de anos diferentes separados na evolução diária", () => {
+  const transacoes = [
+    {
+      id: "despesa-2025",
+      tipo: "despesa",
+      valor: 100,
+      pago: true,
+      dataLancamento: new Date("2025-01-15T15:00:00.000Z"),
+      pagarAte: null,
+      origem: "transacao",
+    },
+    {
+      id: "despesa-2026",
+      tipo: "despesa",
+      valor: 200,
+      pago: true,
+      dataLancamento: new Date("2026-01-15T15:00:00.000Z"),
+      pagarAte: null,
+      origem: "transacao",
+    },
+  ] as unknown as ITransacaoFormatada[];
+
+  const resultado = agruparTransacoesPorDia(
+    transacoes,
+    new Date("2026-01-20T12:00:00.000Z"),
+    "America/Sao_Paulo",
+  );
+
+  assert.deepEqual(resultado, {
+    labels: ["15/01/2025", "15/01/2026"],
+    receitas: [0, 0],
+    despesas: [100, 200],
+    saldoAcumulado: [-100, -200],
+  });
+});
