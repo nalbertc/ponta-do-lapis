@@ -298,6 +298,65 @@ export function calcularValorTransacoes(
   };
 }
 
+export function agruparTransacoesPorDia(
+  transacoes: ITransacaoFormatada[],
+  referencia = new Date(),
+  timeZone = "UTC",
+) {
+  const agrupadas = new Map<
+    string,
+    { label: string; receitas: number; despesas: number }
+  >();
+
+  [...transacoes]
+    .sort(
+      (a, b) =>
+        new Date(a.dataLancamento).getTime() -
+        new Date(b.dataLancamento).getTime(),
+    )
+    .forEach((transacao) => {
+      const estado = classificarEstadoFinanceiro(
+        transacao,
+        referencia,
+        timeZone,
+      ).estado;
+      if (estado !== "realizada") return;
+
+      const chave = formatarDataCustom(
+        transacao.dataLancamento,
+        "YYYY-MM-DD",
+        timeZone,
+      );
+
+      if (!agrupadas.has(chave)) {
+        agrupadas.set(chave, {
+          label: formatarDataCustom(
+            transacao.dataLancamento,
+            "DD/MM/YYYY",
+            timeZone,
+          ),
+          receitas: 0,
+          despesas: 0,
+        });
+      }
+
+      const dia = agrupadas.get(chave)!;
+      if (transacao.tipo === "receita") {
+        dia.receitas += Number(transacao.valor);
+      } else if (transacao.tipo === "despesa") {
+        dia.despesas += Number(transacao.valor);
+      }
+    });
+
+  const dados = Array.from(agrupadas.values());
+  return {
+    labels: dados.map(({ label }) => label),
+    receitas: dados.map(({ receitas }) => receitas),
+    despesas: dados.map(({ despesas }) => despesas),
+    saldoAcumulado: dados.map(({ receitas, despesas }) => receitas - despesas),
+  };
+}
+
 export const processTransactions = async (
   transacoesMes: ITransacaoFormatada[],
   usuarioID: string,
@@ -322,18 +381,9 @@ export const processTransactions = async (
       new Date(b.dataLancamento).getTime(),
   );
 
-  const sortedTransactionsDias = transacoesMes?.sort(
-    (a, b) =>
-      new Date(a.dataLancamento).getTime() -
-      new Date(b.dataLancamento).getTime(),
-  );
-
   const monthlyData = new Map<string, { receitas: number; despesas: number }>();
 
-  const monthlyDataDias = new Map<
-    string,
-    { receitas: number; despesas: number }
-  >();
+
 
   const referenciaClassificacao = referencia;
 
@@ -358,30 +408,11 @@ export const processTransactions = async (
     }
   });
 
-  sortedTransactionsDias?.forEach((transaction) => {
-    const estado = classificarEstadoFinanceiro(
-      transaction,
-      referenciaClassificacao,
-      timeZone,
-    ).estado;
-    if (estado !== "realizada") return;
-
-    const month = formatarDataCustom(transaction.dataLancamento, "DD MES", timeZone);
-
-    if (!monthlyDataDias.has(month)) {
-      monthlyDataDias.set(month, { receitas: 0, despesas: 0 });
-    }
-
-    if (transaction.tipo === "receita") {
-      monthlyDataDias.get(month)!.receitas += parseFloat(
-        String(transaction.valor),
-      );
-    } else if (transaction.tipo === "despesa") {
-      monthlyDataDias.get(month)!.despesas += parseFloat(
-        String(transaction.valor),
-      );
-    }
-  });
+  const dadosDias = agruparTransacoesPorDia(
+    transacoesMes,
+    referenciaClassificacao,
+    timeZone,
+  );
 
   const labels = Array.from(monthlyData.keys());
   const receitas = Array.from(monthlyData.values()).map(
@@ -397,18 +428,7 @@ export const processTransactions = async (
 
   console.log(labels);
 
-  // ------------------
-  const labelsDias = Array.from(monthlyDataDias.keys());
-  const receitasDias = Array.from(monthlyDataDias.values()).map(
-    (data) => data.receitas,
-  );
-  const despesasDias = Array.from(monthlyDataDias.values()).map(
-    (data) => data.despesas,
-  );
 
-  const saldoAcumuladoDias = Array.from(monthlyDataDias.values()).map(
-    (data) => data.receitas - data.despesas,
-  );
   return {
     meses: {
       labels,
@@ -416,12 +436,7 @@ export const processTransactions = async (
       despesas,
       saldoAcumulado,
     },
-    dias: {
-      labels: labelsDias,
-      receitas: receitasDias,
-      despesas: despesasDias,
-      saldoAcumulado: saldoAcumuladoDias,
-    },
+    dias: dadosDias,
   };
 };
 
