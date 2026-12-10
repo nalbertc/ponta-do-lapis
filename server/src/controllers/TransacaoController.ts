@@ -879,23 +879,24 @@ export default {
           if (restauracao.count !== 1) {
             throw new Error("Não foi possível restaurar o limite do cartão");
           }
-        } else if (!conta.ehCartao && transacao.pago) {
+        } else if (
+          !conta.ehCartao &&
+          transacao.pago &&
+          (transacao.tipo === TipoTransacao.receita ||
+            transacao.tipo === TipoTransacao.despesa)
+        ) {
           const operacao =
             transacao.tipo === TipoTransacao.receita
               ? { decrement: transacao.valor }
-              : transacao.tipo === TipoTransacao.despesa
-                ? { increment: transacao.valor }
-                : null;
+              : { increment: transacao.valor };
 
-          if (operacao) {
-            const estorno = await tx.conta.updateMany({
-              where: { id: conta.id, usuarioId: user.id },
-              data: { valor: operacao },
-            });
+          const estorno = await tx.conta.updateMany({
+            where: { id: conta.id, usuarioId: user.id },
+            data: { valor: operacao },
+          });
 
-            if (estorno.count !== 1) {
-              throw new Error("Não foi possível estornar a movimentação da conta");
-            }
+          if (estorno.count !== 1) {
+            throw new Error("Não foi possível estornar a movimentação da conta");
           }
         } else if (
           transacao.tipo === TipoTransacao.transferencia &&
