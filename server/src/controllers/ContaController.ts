@@ -6,9 +6,16 @@ import { getCurrentUser } from "../utils/getUser";
 export default {
   async getAllContas(req: Request, res: Response) {
     try {
+      const user = await getCurrentUser(req);
+
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
       const contas = await prisma.conta.findMany({
+        where: { usuarioId: user.id },
+        orderBy: { dataCriacao: "asc" },
         include: {
-          Usuario: true,
           Transacoes: true,
         },
       });
@@ -54,12 +61,18 @@ export default {
 
       const { contaId } = getContaRequestParams.parse(req.params);
 
-      const conta = await prisma.conta.findUnique({
+      const user = await getCurrentUser(req);
+
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
+      const conta = await prisma.conta.findFirst({
         where: {
           id: contaId,
+          usuarioId: user.id,
         },
         include: {
-          Usuario: true,
           Transacoes: true,
         },
       });
