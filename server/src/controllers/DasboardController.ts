@@ -134,6 +134,8 @@ export default {
       const dadosCategorias = agruparPorCategoria(
         transacoesFormatadas,
         categorias,
+        referencia,
+        timeZone,
       );
 
       const patrimonio = calcularBalanco(contas);
@@ -209,29 +211,30 @@ export default {
 export function agruparPorCategoria(
   transacoes: ITransacaoFormatada[],
   categorias: Categoria[],
+  referencia = new Date(),
+  timeZone = "UTC",
 ) {
   const categoriasMap = new Map();
 
   transacoes.forEach((transacao) => {
     const { categoriaId, categoria, valor, tipo } = transacao;
 
-    const classificacao = classificarEstadoFinanceiro(transacao);
-    if (
-      classificacao.estado === "transferencia" ||
-      classificacao.estado === "inativa"
-    ) return;
+    const classificacao = classificarEstadoFinanceiro(
+      transacao,
+      referencia,
+      timeZone,
+    );
+    if (classificacao.estado !== "realizada") return;
 
     if (!categoriasMap.has(categoriaId)) {
-      // Primeira ocorrência desta categoria
       categoriasMap.set(categoriaId, {
         id: categoriaId,
         nome: categoria,
-        valor: valor,
+        valor,
         cor: categorias.find((item) => item.id === categoriaId)?.cor,
-        tipo: tipo,
+        tipo,
       });
     } else {
-      // Já existe, soma o valor
       const categoriaExistente = categoriasMap.get(categoriaId)!;
       categoriaExistente.valor += valor;
     }
