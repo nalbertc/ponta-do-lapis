@@ -51,12 +51,26 @@ export function Dashboard() {
   const [refresh] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const periodo = toApiPeriod(dataInicio, dataFim);
-      const { data } = await api.get("/dashboard", { params: periodo })
+    let consultaAtiva = true;
 
-      setDashboard(data)
+    (async () => {
+      try {
+        const periodo = toApiPeriod(dataInicio, dataFim);
+        const { data } = await api.get("/dashboard", { params: periodo });
+
+        if (consultaAtiva) {
+          setDashboard(data);
+        }
+      } catch (erro) {
+        if (consultaAtiva) {
+          console.error("Erro ao carregar o dashboard:", erro);
+        }
+      }
     })();
+
+    return () => {
+      consultaAtiva = false;
+    };
   }, [dataInicio, dataFim, refresh]);
 
   // -------------------------------------------
