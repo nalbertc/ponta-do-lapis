@@ -203,5 +203,159 @@ class TestComparacaoPeriodos(unittest.TestCase):
         self.assertEqual(resultado["variacaoPercentual"]["receitas"], "100.00")
 
 
+    def test_acompanhamento_semanal_compara_mesmos_dias_da_semana_anterior(self):
+        dados = {
+            "versaoContrato": "2.0",
+            "contexto": {
+                "modalidade": "semanal",
+                "tipoAnalise": "acompanhamento",
+                "periodoCompleto": False,
+                "granularidade": "diaria",
+                "periodoSolicitado": {
+                    "inicio": "2026-03-02T03:00:00.000Z",
+                    "fimExclusivo": "2026-03-09T03:00:00.000Z",
+                },
+                "janelaAnalise": {
+                    "inicio": "2026-02-23T03:00:00.000Z",
+                    "fimExclusivo": "2026-03-09T03:00:00.000Z",
+                },
+                "timeZone": "America/Sao_Paulo",
+                "referencia": "2026-03-05T15:00:00.000Z",
+            },
+            "transacoes": [
+                transacao("anterior", "receita", "10.00", data="2026-02-24T12:00:00.000Z"),
+                transacao("atual", "receita", "20.00", data="2026-03-03T12:00:00.000Z"),
+                transacao("apos-referencia", "receita", "100.00", data="2026-03-06T12:00:00.000Z"),
+            ],
+        }
+        resultado = calcular_comparacao_periodos(
+            PayloadRelatorioAnaliticoSchema.model_validate(dados)
+        )
+
+        self.assertEqual(resultado["anterior"]["receitas"], "10.00")
+        self.assertEqual(resultado["atual"]["receitas"], "20.00")
+        self.assertEqual(
+            resultado["periodos"]["atual"]["fimExclusivo"],
+            "2026-03-05T15:00:00+00:00",
+        )
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["inicio"],
+            "2026-02-23T03:00:00+00:00",
+        )
+
+    def test_acompanhamento_mensal_compara_mesmo_trecho_do_mes_anterior(self):
+        dados = {
+            "versaoContrato": "2.0",
+            "contexto": {
+                "modalidade": "mensal",
+                "tipoAnalise": "acompanhamento",
+                "periodoCompleto": False,
+                "granularidade": "semanal",
+                "periodoSolicitado": {
+                    "inicio": "2026-03-01T03:00:00.000Z",
+                    "fimExclusivo": "2026-04-01T03:00:00.000Z",
+                },
+                "janelaAnalise": {
+                    "inicio": "2026-02-01T03:00:00.000Z",
+                    "fimExclusivo": "2026-04-01T03:00:00.000Z",
+                },
+                "timeZone": "America/Sao_Paulo",
+                "referencia": "2026-03-11T15:00:00.000Z",
+            },
+            "transacoes": [
+                transacao("anterior-incluida", "receita", "10.00", data="2026-02-10T12:00:00.000Z"),
+                transacao("anterior-excluida", "receita", "100.00", data="2026-02-12T12:00:00.000Z"),
+                transacao("atual-incluida", "receita", "20.00", data="2026-03-10T12:00:00.000Z"),
+                transacao("atual-futura", "receita", "200.00", data="2026-03-12T12:00:00.000Z"),
+            ],
+        }
+        resultado = calcular_comparacao_periodos(
+            PayloadRelatorioAnaliticoSchema.model_validate(dados)
+        )
+
+        self.assertEqual(resultado["anterior"]["receitas"], "10.00")
+        self.assertEqual(resultado["atual"]["receitas"], "20.00")
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["fimExclusivo"],
+            "2026-02-11T15:00:00+00:00",
+        )
+
+    def test_acompanhamento_semestral_compara_trecho_equivalente_do_semestre_anterior(self):
+        dados = {
+            "versaoContrato": "2.0",
+            "contexto": {
+                "modalidade": "semestral",
+                "tipoAnalise": "acompanhamento",
+                "periodoCompleto": False,
+                "granularidade": "mensal",
+                "periodoSolicitado": {
+                    "inicio": "2026-01-01T03:00:00.000Z",
+                    "fimExclusivo": "2026-07-01T03:00:00.000Z",
+                },
+                "janelaAnalise": {
+                    "inicio": "2025-07-01T03:00:00.000Z",
+                    "fimExclusivo": "2026-07-01T03:00:00.000Z",
+                },
+                "timeZone": "America/Sao_Paulo",
+                "referencia": "2026-03-11T15:00:00.000Z",
+            },
+            "transacoes": [
+                transacao("anterior", "receita", "10.00", data="2025-08-01T12:00:00.000Z"),
+                transacao("atual", "receita", "20.00", data="2026-03-01T12:00:00.000Z"),
+                transacao("apos-referencia", "receita", "100.00", data="2026-04-01T12:00:00.000Z"),
+            ],
+        }
+        resultado = calcular_comparacao_periodos(
+            PayloadRelatorioAnaliticoSchema.model_validate(dados)
+        )
+
+        self.assertEqual(resultado["anterior"]["receitas"], "10.00")
+        self.assertEqual(resultado["atual"]["receitas"], "20.00")
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["inicio"],
+            "2025-07-01T03:00:00+00:00",
+        )
+        self.assertLess(
+            datetime.fromisoformat(resultado["periodos"]["anterior"]["fimExclusivo"]),
+            datetime.fromisoformat("2026-01-01T03:00:00+00:00"),
+        )
+
+    def test_acompanhamento_personalizado_compara_duracao_efetiva_equivalente(self):
+        dados = {
+            "versaoContrato": "2.0",
+            "contexto": {
+                "modalidade": "personalizado",
+                "tipoAnalise": "acompanhamento",
+                "periodoCompleto": False,
+                "granularidade": "diaria",
+                "periodoSolicitado": {
+                    "inicio": "2026-02-01T00:00:00.000Z",
+                    "fimExclusivo": "2026-03-01T00:00:00.000Z",
+                },
+                "janelaAnalise": {
+                    "inicio": "2026-01-23T00:00:00.000Z",
+                    "fimExclusivo": "2026-03-01T00:00:00.000Z",
+                },
+                "timeZone": "UTC",
+                "referencia": "2026-02-10T00:00:00.000Z",
+            },
+            "transacoes": [
+                transacao("anterior", "receita", "10.00", data="2026-01-25T12:00:00.000Z"),
+                transacao("atual", "receita", "20.00", data="2026-02-05T12:00:00.000Z"),
+                transacao("apos-referencia", "receita", "100.00", data="2026-02-15T12:00:00.000Z"),
+            ],
+        }
+        resultado = calcular_comparacao_periodos(
+            PayloadRelatorioAnaliticoSchema.model_validate(dados)
+        )
+
+        self.assertEqual(resultado["anterior"]["receitas"], "10.00")
+        self.assertEqual(resultado["atual"]["receitas"], "20.00")
+        self.assertEqual(
+            resultado["periodos"]["anterior"]["inicio"],
+            "2026-01-23T00:00:00+00:00",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
