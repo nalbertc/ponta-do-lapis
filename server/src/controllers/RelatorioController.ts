@@ -20,6 +20,7 @@ export default {
     const createIntervaloReqQuery = z.object({
       dataInicio: z.string().datetime({ offset: true }).optional(),
       dataFim: z.string().datetime({ offset: true }).optional(),
+      modalidade: z.enum(["semanal", "mensal", "semestral", "personalizado"]).default("personalizado"),
       timeZone: z.string().refine((value) => {
         try {
           new Intl.DateTimeFormat("en-US", { timeZone: value });
@@ -176,7 +177,7 @@ export default {
         return res.status(404).json({ message: "Usuário não encontrado" });
       }
 
-      const { dataInicio, dataFim, timeZone } =
+      const { dataInicio, dataFim, timeZone, modalidade } =
         createIntervaloReqQuery.parse(req.query);
       const inicioPeriodo = new Date(dataInicio);
       const fimPeriodo = new Date(dataFim);
@@ -219,6 +220,16 @@ export default {
       const inicioJanela =
         inicioComparacao < inicioEvolucao ? inicioComparacao : inicioEvolucao;
       const referencia = new Date();
+      const periodoCompleto = fimPeriodo <= referencia;
+      const tipoAnalise = periodoCompleto ? "retrospectiva" : "acompanhamento";
+      const duracaoDias = (fimPeriodo.getTime() - inicioPeriodo.getTime()) / 86_400_000;
+      const granularidade = modalidade === "semanal"
+        ? "diaria"
+        : modalidade === "mensal"
+          ? "semanal"
+          : modalidade === "semestral"
+            ? "mensal"
+            : duracaoDias <= 31 ? "diaria" : duracaoDias <= 180 ? "semanal" : "mensal";
 
       const transacoes = await getTransacoesPeriodo(
         usuario.id,
@@ -238,6 +249,10 @@ export default {
         },
         timeZone,
         referencia,
+        modalidade,
+        tipoAnalise,
+        periodoCompleto,
+        granularidade,
       });
 
       const resultado = await solicitarRelatorioAnalitico(payload);
