@@ -29,7 +29,7 @@ const payload = {
 
 const respostaValida = {
   status: "concluido",
-  versaoContrato: "1.0",
+  versaoContrato: "2.0",
   resumo: {
     periodo: {
       inicio: "2026-12-01T03:00:00.000Z",
