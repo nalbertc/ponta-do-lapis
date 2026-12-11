@@ -10,8 +10,12 @@ from app.routes.relatorio import router
 
 def payload_valido():
     return {
-        "versaoContrato": "1.0",
+        "versaoContrato": "2.0",
         "contexto": {
+            "modalidade": "mensal",
+            "tipoAnalise": "retrospectiva",
+            "periodoCompleto": True,
+            "granularidade": "semanal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T03:00:00.000Z",
                 "fimExclusivo": "2026-02-01T03:00:00.000Z",
@@ -56,7 +60,7 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertEqual(resposta.status_code, 200)
         dados = resposta.json()
         self.assertEqual(dados["status"], "concluido")
-        self.assertEqual(dados["versaoContrato"], "1.0")
+        self.assertEqual(dados["versaoContrato"], "2.0")
 
         self.assertEqual(dados["resumo"]["realizado"]["receitas"], "0.00")
         self.assertEqual(dados["resumo"]["realizado"]["despesas"], "125.50")
@@ -193,7 +197,7 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
 
     def test_rejeita_payload_invalido(self):
         dados = payload_valido()
-        dados["versaoContrato"] = "2.0"
+        dados["versaoContrato"] = "1.0"
 
         with patch.dict(os.environ, {"RELATORIO_API_TOKEN": "segredo-de-teste"}):
             resposta = self.client.post(
