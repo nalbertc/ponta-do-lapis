@@ -120,10 +120,12 @@ interface ResultadoRelatorioAnalitico {
       saldo: string | null;
     };
   };
-  evolucaoMensal: {
+  evolucao: {
     periodo: { inicio: string; fimExclusivo: string; timeZone: string };
-    meses: {
-      mes: string;
+    agrupamentos: {
+      inicio: string;
+      fimExclusivo: string;
+      rotulo: string;
       receitas: string;
       despesas: string;
       saldo: string;
@@ -512,30 +514,30 @@ export function Relatorio() {
                   </div>
 
                   <div>
-                    <Heading size="sm">Evolução mensal</Heading>
+                    <Heading size="sm">Evolução do período</Heading>
                     <div className="overflow-x-auto mt-2">
                       <table className="w-full text-sm text-left">
                         <thead>
                           <tr>
-                            <th className="py-2">Mês</th>
+                            <th className="py-2">Intervalo</th>
                             <th className="py-2">Receitas</th>
                             <th className="py-2">Despesas</th>
                             <th className="py-2">Saldo</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {analise.evolucaoMensal.meses.map((mes) => (
-                            <tr key={mes.mes} className="border-t border-slate-400/20">
-                              <td className="py-2">{mes.mes}{mes.parcial ? " *" : ""}</td>
-                              <td className="py-2">{formatarMoeda(mes.receitas)}</td>
-                              <td className="py-2">{formatarMoeda(mes.despesas)}</td>
-                              <td className="py-2">{formatarMoeda(mes.saldo)}</td>
+                          {analise.evolucao.agrupamentos.map((grupo) => (
+                            <tr key={grupo.inicio} className="border-t border-slate-400/20">
+                              <td className="py-2">{grupo.rotulo}{grupo.parcial ? " *" : ""}</td>
+                              <td className="py-2">{formatarMoeda(grupo.receitas)}</td>
+                              <td className="py-2">{formatarMoeda(grupo.despesas)}</td>
+                              <td className="py-2">{formatarMoeda(grupo.saldo)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                    <Text size="sm">* Mês parcialmente coberto pela janela de análise.</Text>
+                    <Text size="sm">* Agrupamento parcialmente coberto pelo período analisado.</Text>
                   </div>
                 </section>
               )}
