@@ -56,7 +56,7 @@ def calcular_evolucao(payload: PayloadRelatorioAnaliticoSchema) -> dict:
     fim_local = periodo.fimExclusivo.astimezone(fuso)
 
     if contexto.tipoAnalise == "acompanhamento":
-        fim_local = min(fim_local, contexto.referencia.astimezone(fuso))
+        fim_local = max(inicio_local, min(fim_local, contexto.referencia.astimezone(fuso)))
 
     inicio_utc = inicio_local.astimezone(timezone.utc)
     fim_utc = fim_local.astimezone(timezone.utc)
@@ -97,7 +97,6 @@ def calcular_evolucao(payload: PayloadRelatorioAnaliticoSchema) -> dict:
             continue
 
         data_local = transacao.dataLancamento.astimezone(fuso)
-        inicio_bucket = _inicio_grupo(data_local, granularidade, fuso)
         for grupo in grupos:
             inicio_grupo_utc = datetime.fromisoformat(grupo["inicio"])
             fim_grupo_utc = datetime.fromisoformat(grupo["fimExclusivo"])
