@@ -118,6 +118,10 @@ test("normaliza categoria ausente como null", () => {
     janelaAnalise,
     timeZone: "UTC",
     referencia,
+    modalidade: "personalizado",
+    tipoAnalise: "retrospectiva",
+    periodoCompleto: true,
+    granularidade: "diaria",
   });
 
   assert.equal(payload.transacoes[0].categoriaId, null);
