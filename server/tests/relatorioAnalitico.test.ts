@@ -127,6 +127,10 @@ test("rejeita intervalo inválido, timezone desconhecido e decimal malformado", 
     janelaAnalise,
     timeZone: "UTC",
     referencia,
+    modalidade: "personalizado" as const,
+    tipoAnalise: "retrospectiva" as const,
+    periodoCompleto: true,
+    granularidade: "diaria" as const,
   };
 
   assert.throws(
