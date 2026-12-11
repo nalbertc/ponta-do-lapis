@@ -59,7 +59,7 @@ const comparacaoPeriodosSchema = z.discriminatedUnion("disponivel", [
 
 const respostaSchema = z.object({
   status: z.literal("concluido"),
-  versaoContrato: z.literal("1.0"),
+  versaoContrato: z.literal("2.0"),
   resumo: z.object({
     periodo: intervaloSchema,
     realizado: totaisComQuantidadeSchema,
