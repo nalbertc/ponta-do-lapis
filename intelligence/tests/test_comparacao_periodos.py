@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.comparacao import calcular_comparacao_periodos
