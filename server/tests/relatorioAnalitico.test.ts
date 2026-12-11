@@ -82,6 +82,10 @@ test("monta contrato versionado com classificação, decimal exato e contexto te
   assert.equal(payload.versaoContrato, "2.0");
   assert.equal(payload.contexto.timeZone, "America/Belem");
   assert.equal(payload.contexto.referencia, referencia.toISOString());
+  assert.equal(payload.contexto.modalidade, "mensal");
+  assert.equal(payload.contexto.tipoAnalise, "retrospectiva");
+  assert.equal(payload.contexto.periodoCompleto, true);
+  assert.equal(payload.contexto.granularidade, "semanal");
   assert.equal(payload.transacoes[0].valor, "123456789.123456");
   assert.equal(payload.transacoes[0].estado, "realizada");
   assert.equal(payload.transacoes[1].estado, "futura");
