@@ -7,8 +7,12 @@ from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 
 def payload_valido():
     return {
-        "versaoContrato": "1.0",
+        "versaoContrato": "2.0",
         "contexto": {
+            "modalidade": "mensal",
+            "tipoAnalise": "retrospectiva",
+            "periodoCompleto": True,
+            "granularidade": "semanal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T00:00:00.000Z",
                 "fimExclusivo": "2026-02-01T00:00:00.000Z",
@@ -39,7 +43,7 @@ def payload_valido():
 class TestPayloadRelatorioAnaliticoSchema(unittest.TestCase):
     def test_aceita_payload_compativel_com_dto_node(self):
         payload = PayloadRelatorioAnaliticoSchema.model_validate(payload_valido())
-        self.assertEqual(payload.versaoContrato, "1.0")
+        self.assertEqual(payload.versaoContrato, "2.0")
         self.assertEqual(payload.transacoes[0].valor, "125.50")
         self.assertEqual(payload.transacoes[0].estado, "realizada")
 
@@ -51,7 +55,7 @@ class TestPayloadRelatorioAnaliticoSchema(unittest.TestCase):
 
     def test_rejeita_versao_desconhecida(self):
         dados = payload_valido()
-        dados["versaoContrato"] = "2.0"
+        dados["versaoContrato"] = "1.0"
         with self.assertRaises(ValidationError):
             PayloadRelatorioAnaliticoSchema.model_validate(dados)
 
