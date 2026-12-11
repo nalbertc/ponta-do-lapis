@@ -89,12 +89,12 @@ const respostaSchema = z.object({
     })),
   }),
   comparacaoPeriodos: comparacaoPeriodosSchema,
-  evolucaoMensal: z.object({
-    periodo: intervaloSchema.extend({
-      timeZone: z.string().min(1),
-    }),
-    meses: z.array(z.object({
-      mes: z.string().regex(/^\d{4}-\d{2}$/),
+  evolucao: z.object({
+    periodo: intervaloSchema.extend({ timeZone: z.string().min(1) }),
+    agrupamentos: z.array(z.object({
+      inicio: dataComFusoSchema,
+      fimExclusivo: dataComFusoSchema,
+      rotulo: z.string().min(1),
       receitas: valorMonetarioSchema,
       despesas: valorMonetarioSchema,
       saldo: valorMonetarioSchema,
