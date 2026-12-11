@@ -53,6 +53,18 @@ class TestPayloadRelatorioAnaliticoSchema(unittest.TestCase):
         payload = PayloadRelatorioAnaliticoSchema.model_validate(dados)
         self.assertEqual(payload.transacoes[0].valor, "1.25e+2")
 
+    def test_rejeita_modalidade_desconhecida(self):
+        dados = payload_valido()
+        dados["contexto"]["modalidade"] = "anual"
+        with self.assertRaises(ValidationError):
+            PayloadRelatorioAnaliticoSchema.model_validate(dados)
+
+    def test_rejeita_tipo_analise_incoerente_com_periodo(self):
+        dados = payload_valido()
+        dados["contexto"]["tipoAnalise"] = "acompanhamento"
+        with self.assertRaises(ValidationError):
+            PayloadRelatorioAnaliticoSchema.model_validate(dados)
+
     def test_rejeita_versao_desconhecida(self):
         dados = payload_valido()
         dados["versaoContrato"] = "1.0"
