@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { addDays, addMonths, addWeeks, addYears, differenceInDays, endOfDay, endOfMonth, endOfWeek, endOfYear, startOfDay, startOfMonth, startOfWeek, startOfYear, subDays, subMonths, subWeeks, subYears } from "date-fns";
+import { addDays, addMonths, addWeeks, differenceInDays, endOfMonth, endOfWeek, startOfMonth, startOfWeek, subDays, subMonths, subWeeks } from "date-fns";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 // import GaugeChart from 'react-gauge-chart';
@@ -64,12 +64,21 @@ export function dateFarmater(date: Date) {
   const formater = dayjs(date).locale("pt-br").format("DD/MM/YYYY HH:mm");
   return formater;
 }
-export type PeriodType = "dia" | "semana" | "mes" | "ano" | "personalizado";
+export type PeriodType = "semanal" | "mensal" | "semestral" | "personalizado";
+
+function startOfSemester(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth() < 6 ? 0 : 6, 1);
+}
+
+function endOfSemester(date: Date) {
+  const inicio = startOfSemester(date);
+  return new Date(inicio.getFullYear(), inicio.getMonth() + 6, 0, 23, 59, 59, 999);
+}
 
 
 interface ResultadoRelatorioAnalitico {
   status: "concluido";
-  versaoContrato: "1.0";
+  versaoContrato: "2.0";
   resumo: {
     realizado: {
       receitas: string;
@@ -134,33 +143,31 @@ function formatarMoeda(valor: string | number) {
 
 export function Relatorio() {
   const [relatorio, setDashboard] = useState<IRelatorio>({} as IRelatorio)
-  const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date("2025-12-20"))));
-  const [dataFim, _setDataFim] = useState(toLocalDateTimeString(endOfMonth(new Date("2025-12-20"))));
+  const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date())));
+  const [dataFim, _setDataFim] = useState(toLocalDateTimeString(endOfMonth(new Date())));
   const { notifications } = useGlobal()
 
   const [refresh] = useState(false);
   const [analise, setAnalise] = useState<ResultadoRelatorioAnalitico | null>(null);
   const [gerandoAnalise, setGerandoAnalise] = useState(false);
   const [erroAnalise, setErroAnalise] = useState<string | null>(null);
-  const [periodType, setPeriodType] = useState<PeriodType>("mes");
-  const [currentDate, setCurrentDate] = useState(new Date("2025-12-20"));
+  const [periodType, setPeriodType] = useState<PeriodType>("mensal");
+  const [currentDate, setCurrentDate] = useState(new Date());
 
   const subPeriod = (date: Date) => {
     switch (periodType) {
-      case "dia": return subDays(date, 1);
-      case "semana": return subWeeks(date, 1);
-      case "mes": return subMonths(date, 1);
-      case "ano": return subYears(date, 1);
+      case "semanal": return subWeeks(date, 1);
+      case "mensal": return subMonths(date, 1);
+      case "semestral": return subMonths(date, 6);
       default: return date;
     }
   };
 
   const addPeriod = (date: Date) => {
     switch (periodType) {
-      case "dia": return addDays(date, 1);
-      case "semana": return addWeeks(date, 1);
-      case "mes": return addMonths(date, 1);
-      case "ano": return addYears(date, 1);
+      case "semanal": return addWeeks(date, 1);
+      case "mensal": return addMonths(date, 1);
+      case "semestral": return addMonths(date, 6);
       default: return date;
     }
   };
@@ -174,17 +181,17 @@ export function Relatorio() {
       _setDataFim(toLocalDateTimeString(subDays(end, days)));
       return;
     }
+    const inicioAnterior = subPeriod(start);
+    const fimAnterior = subPeriod(end);
     _setDataInicio(toLocalDateTimeString(
-      periodType === "dia" ? startOfDay(subPeriod(start))
-        : periodType === "semana" ? startOfWeek(subPeriod(start))
-          : periodType === "mes" ? startOfMonth(subPeriod(start))
-            : startOfYear(subPeriod(start))
+      periodType === "semanal" ? startOfWeek(inicioAnterior, { weekStartsOn: 1 })
+        : periodType === "mensal" ? startOfMonth(inicioAnterior)
+          : startOfSemester(inicioAnterior)
     ));
     _setDataFim(toLocalDateTimeString(
-      periodType === "dia" ? endOfDay(subPeriod(end))
-        : periodType === "semana" ? endOfWeek(subPeriod(end))
-          : periodType === "mes" ? endOfMonth(subPeriod(end))
-            : endOfYear(subPeriod(end))
+      periodType === "semanal" ? endOfWeek(fimAnterior, { weekStartsOn: 1 })
+        : periodType === "mensal" ? endOfMonth(fimAnterior)
+          : endOfSemester(fimAnterior)
     ));
     setCurrentDate(subPeriod(currentDate));
   };
@@ -198,17 +205,17 @@ export function Relatorio() {
       _setDataFim(toLocalDateTimeString(addDays(end, days)));
       return;
     }
+    const inicioSeguinte = addPeriod(start);
+    const fimSeguinte = addPeriod(end);
     _setDataInicio(toLocalDateTimeString(
-      periodType === "dia" ? startOfDay(addPeriod(start))
-        : periodType === "semana" ? startOfWeek(addPeriod(start))
-          : periodType === "mes" ? startOfMonth(addPeriod(start))
-            : startOfYear(addPeriod(start))
+      periodType === "semanal" ? startOfWeek(inicioSeguinte, { weekStartsOn: 1 })
+        : periodType === "mensal" ? startOfMonth(inicioSeguinte)
+          : startOfSemester(inicioSeguinte)
     ));
     _setDataFim(toLocalDateTimeString(
-      periodType === "dia" ? endOfDay(addPeriod(end))
-        : periodType === "semana" ? endOfWeek(addPeriod(end))
-          : periodType === "mes" ? endOfMonth(addPeriod(end))
-            : endOfYear(addPeriod(end))
+      periodType === "semanal" ? endOfWeek(fimSeguinte, { weekStartsOn: 1 })
+        : periodType === "mensal" ? endOfMonth(fimSeguinte)
+          : endOfSemester(fimSeguinte)
     ));
     setCurrentDate(addPeriod(currentDate));
   };
@@ -224,7 +231,7 @@ export function Relatorio() {
       const { data } = await api.post<ResultadoRelatorioAnalitico>(
         "/relatorios/analitico",
         null,
-        { params: periodo },
+        { params: { ...periodo, modalidade: periodType } },
       );
       setAnalise(data);
     } catch (error) {
@@ -277,29 +284,26 @@ export function Relatorio() {
                   <div className="flex flex-col gap-4 w-full">
                     <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
                       <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
-                        setPeriodType("ano");
-                        setCurrentDate(new Date());
-                        _setDataInicio(toLocalDateTimeString(startOfYear(new Date())));
-                        _setDataFim(toLocalDateTimeString(endOfYear(new Date())));
-                      }}>12m</button>
+                        const hoje = new Date();
+                        setPeriodType("semestral");
+                        setCurrentDate(hoje);
+                        _setDataInicio(toLocalDateTimeString(startOfSemester(hoje)));
+                        _setDataFim(toLocalDateTimeString(endOfSemester(hoje)));
+                      }}>Semestral</button>
                       <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
-                        setPeriodType("mes");
-                        setCurrentDate(new Date());
-                        _setDataInicio(toLocalDateTimeString(startOfMonth(new Date())));
-                        _setDataFim(toLocalDateTimeString(endOfMonth(new Date())));
-                      }}>30d</button>
+                        const hoje = new Date();
+                        setPeriodType("mensal");
+                        setCurrentDate(hoje);
+                        _setDataInicio(toLocalDateTimeString(startOfMonth(hoje)));
+                        _setDataFim(toLocalDateTimeString(endOfMonth(hoje)));
+                      }}>Mensal</button>
                       <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
-                        setPeriodType("semana");
-                        setCurrentDate(new Date());
-                        _setDataInicio(toLocalDateTimeString(startOfWeek(new Date())));
-                        _setDataFim(toLocalDateTimeString(endOfWeek(new Date())));
-                      }}>7d</button>
-                      <button className="w-full flex items-center justify-center px-2" onClick={() => {
-                        setPeriodType("dia");
-                        setCurrentDate(new Date());
-                        _setDataInicio(toLocalDateTimeString(startOfDay(new Date())));
-                        _setDataFim(toLocalDateTimeString(endOfDay(new Date())));
-                      }}>24h</button>
+                        const hoje = new Date();
+                        setPeriodType("semanal");
+                        setCurrentDate(hoje);
+                        _setDataInicio(toLocalDateTimeString(startOfWeek(hoje, { weekStartsOn: 1 })));
+                        _setDataFim(toLocalDateTimeString(endOfWeek(hoje, { weekStartsOn: 1 })));
+                      }}>Semanal</button>
                       <button className="w-full flex items-center justify-center border-l px-2" onClick={() => setPeriodType("personalizado")}>Personalizado</button>
                     </div>
                   </div>
