@@ -1,6 +1,6 @@
-"""Comparação do período solicitado com o período imediatamente anterior."""
+"""Comparação do período solicitado com o período anterior equivalente."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
@@ -15,11 +15,7 @@ def _formatar(valor: Decimal) -> str:
 
 
 def _totais_no_intervalo(payload, inicio, fim) -> dict[str, Decimal]:
-    totais = {
-        "receitas": Decimal("0"),
-        "despesas": Decimal("0"),
-    }
-
+    totais = {"receitas": Decimal("0"), "despesas": Decimal("0")}
     for transacao in payload.transacoes:
         if not (inicio <= transacao.dataLancamento < fim):
             continue
@@ -27,11 +23,9 @@ def _totais_no_intervalo(payload, inicio, fim) -> dict[str, Decimal]:
             continue
         if transacao.tipo not in ("receita", "despesa"):
             continue
-
         totais["receitas" if transacao.tipo == "receita" else "despesas"] += Decimal(
             transacao.valor
         )
-
     return totais
 
 
@@ -50,65 +44,94 @@ def _variacao_absoluta(atual: Decimal, anterior: Decimal) -> str:
 
 
 def _variacao_percentual(atual: Decimal, anterior: Decimal) -> str | None:
-    # Percentual sobre base zero é matematicamente indefinido.
     if anterior == 0:
         return "0.00" if atual == 0 else None
     return _formatar(((atual - anterior) / abs(anterior)) * _CEM)
 
 
-def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> dict:
-    """Compara realizados com o intervalo calendário anterior equivalente.
+def _somar_meses(data: datetime, quantidade: int) -> datetime:
+    indice = data.year * 12 + data.month - 1 + quantidade
+    ano, mes_zero_based = divmod(indice, 12)
+    mes = mes_zero_based + 1
+    if mes == 12:
+        proximo_mes = datetime(ano + 1, 1, 1, tzinfo=data.tzinfo)
+    else:
+        proximo_mes = datetime(ano, mes + 1, 1, tzinfo=data.tzinfo)
+    ultimo_dia = (proximo_mes - timedelta(days=1)).day
+    return data.replace(year=ano, month=mes, day=min(data.day, ultimo_dia))
 
-    Períodos alinhados a meses completos usam os meses-calendário anteriores.
-    Outros intervalos usam a mesma duração exata. O intervalo anterior termina
-    exatamente no início do período solicitado.
-    A comparação só é disponibilizada quando a janela de análise cobre todo
-    esse intervalo; ausência de cobertura não é interpretada como valor zero.
+
+def _inicio_comparacao(payload, inicio_local: datetime, fim_atual_local: datetime,
+                       fuso: ZoneInfo) -> tuple[datetime, datetime]:
+    modalidade = payload.contexto.modalidade
+    periodo_completo = payload.contexto.periodoCompleto
+
+    if modalidade == "semanal":
+        inicio_anterior = inicio_local - timedelta(days=7)
+        fim_anterior = fim_atual_local - timedelta(days=7)
+    elif modalidade == "mensal":
+        inicio_anterior = _somar_meses(inicio_local, -1)
+        if periodo_completo:
+            fim_anterior = inicio_local
+        else:
+            fim_anterior = min(
+                inicio_anterior + (fim_atual_local - inicio_local),
+                inicio_local,
+            )
+    elif modalidade == "semestral":
+        inicio_anterior = _somar_meses(inicio_local, -6)
+        if periodo_completo:
+            fim_anterior = inicio_local
+        else:
+            fim_anterior = min(
+                inicio_anterior + (fim_atual_local - inicio_local),
+                inicio_local,
+            )
+    else:
+        duracao = (
+            fim_atual_local.astimezone(timezone.utc)
+            - inicio_local.astimezone(timezone.utc)
+        )
+        inicio_anterior_utc = inicio_local.astimezone(timezone.utc) - duracao
+        return inicio_anterior_utc, inicio_local.astimezone(timezone.utc)
+
+    return (
+        inicio_anterior.astimezone(timezone.utc),
+        fim_anterior.astimezone(timezone.utc),
+    )
+
+
+def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> dict:
+    """Compara períodos equivalentes, respeitando modalidade e acompanhamento.
+
+    Acompanhamentos são limitados à referência temporal: dados posteriores à
+    referência não entram na comparação. Semana compara os mesmos dias da semana
+    anterior; mês e semestre comparam o mesmo trecho transcorrido do calendário
+    anterior. Retrospectivas usam a unidade completa anterior. Personalizados
+    comparam intervalos de duração equivalente.
     """
     periodo = payload.contexto.periodoSolicitado
     janela = payload.contexto.janelaAnalise
     fuso = ZoneInfo(payload.contexto.timeZone)
     inicio_local = periodo.inicio.astimezone(fuso)
-    fim_local = periodo.fimExclusivo.astimezone(fuso)
+    fim_solicitado_local = periodo.fimExclusivo.astimezone(fuso)
 
-    inicio_em_mes = (
-        inicio_local.day == 1
-        and inicio_local.hour == 0
-        and inicio_local.minute == 0
-        and inicio_local.second == 0
-        and inicio_local.microsecond == 0
-    )
-    fim_em_mes = (
-        fim_local.day == 1
-        and fim_local.hour == 0
-        and fim_local.minute == 0
-        and fim_local.second == 0
-        and fim_local.microsecond == 0
-    )
-
-    if inicio_em_mes and fim_em_mes:
-        quantidade_meses = (
-            (fim_local.year - inicio_local.year) * 12
-            + fim_local.month - inicio_local.month
-        )
-        indice_mes_anterior = (
-            inicio_local.year * 12 + inicio_local.month - 1 - quantidade_meses
-        )
-        ano_anterior, mes_zero_based = divmod(indice_mes_anterior, 12)
-        inicio_anterior_local = datetime(
-            ano_anterior, mes_zero_based + 1, 1, tzinfo=fuso
-        )
-        inicio_anterior = inicio_anterior_local.astimezone(timezone.utc)
+    if payload.contexto.tipoAnalise == "acompanhamento":
+        referencia_local = payload.contexto.referencia.astimezone(fuso)
+        fim_atual_local = min(fim_solicitado_local, referencia_local)
     else:
-        duracao = periodo.fimExclusivo - periodo.inicio
-        inicio_anterior = periodo.inicio - duracao
+        fim_atual_local = fim_solicitado_local
 
-    fim_anterior = periodo.inicio
+    inicio_anterior, fim_anterior = _inicio_comparacao(
+        payload, inicio_local, fim_atual_local, fuso
+    )
+    inicio_atual = periodo.inicio.astimezone(timezone.utc)
+    fim_atual = fim_atual_local.astimezone(timezone.utc)
 
     periodos = {
         "atual": {
-            "inicio": periodo.inicio.isoformat(),
-            "fimExclusivo": periodo.fimExclusivo.isoformat(),
+            "inicio": inicio_atual.isoformat(),
+            "fimExclusivo": fim_atual.isoformat(),
         },
         "anterior": {
             "inicio": inicio_anterior.isoformat(),
@@ -117,8 +140,9 @@ def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> di
     }
 
     if (
-        janela.inicio > inicio_anterior
-        or janela.fimExclusivo < periodo.fimExclusivo
+        fim_atual <= inicio_atual
+        or janela.inicio > inicio_anterior
+        or janela.fimExclusivo < fim_atual
     ):
         return {
             "disponivel": False,
@@ -126,12 +150,9 @@ def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> di
             "periodos": periodos,
         }
 
-    atual = _totais_no_intervalo(
-        payload, periodo.inicio, periodo.fimExclusivo
-    )
+    atual = _totais_no_intervalo(payload, inicio_atual, fim_atual)
     anterior = _totais_no_intervalo(payload, inicio_anterior, fim_anterior)
 
-    campos = ("receitas", "despesas", "saldo")
     valores_atuais = {
         **atual,
         "saldo": atual["receitas"] - atual["despesas"],
@@ -140,6 +161,7 @@ def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> di
         **anterior,
         "saldo": anterior["receitas"] - anterior["despesas"],
     }
+    campos = ("receitas", "despesas", "saldo")
 
     return {
         "disponivel": True,
