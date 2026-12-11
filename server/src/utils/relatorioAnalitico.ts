@@ -21,8 +21,12 @@ export interface TransacaoRelatorioAnalitico {
   categoria: string | null;
 }
 
+export type ModalidadeRelatorio = "semanal" | "mensal" | "semestral" | "personalizado";
+export type TipoAnaliseRelatorio = "acompanhamento" | "retrospectiva";
+export type GranularidadeRelatorio = "diaria" | "semanal" | "mensal";
+
 export interface PayloadRelatorioAnalitico {
-  versaoContrato: "1.0";
+  versaoContrato: "2.0";
   contexto: {
     periodoSolicitado: {
       inicio: string;
@@ -34,6 +38,10 @@ export interface PayloadRelatorioAnalitico {
     };
     timeZone: string;
     referencia: string;
+    modalidade: ModalidadeRelatorio;
+    tipoAnalise: TipoAnaliseRelatorio;
+    periodoCompleto: boolean;
+    granularidade: GranularidadeRelatorio;
   };
   transacoes: TransacaoRelatorioAnalitico[];
 }
@@ -44,6 +52,10 @@ interface CriarPayloadRelatorioAnaliticoParams {
   janelaAnalise: IntervaloRelatorio;
   timeZone: string;
   referencia: Date;
+  modalidade: ModalidadeRelatorio;
+  tipoAnalise: TipoAnaliseRelatorio;
+  periodoCompleto: boolean;
+  granularidade: GranularidadeRelatorio;
 }
 
 function validarIntervalo(nome: string, intervalo: IntervaloRelatorio): void {
@@ -73,6 +85,10 @@ export function criarPayloadRelatorioAnalitico({
   janelaAnalise,
   timeZone,
   referencia,
+  modalidade,
+  tipoAnalise,
+  periodoCompleto,
+  granularidade,
 }: CriarPayloadRelatorioAnaliticoParams): PayloadRelatorioAnalitico {
   validarIntervalo("período solicitado", periodoSolicitado);
   validarIntervalo("janela de análise", janelaAnalise);
@@ -107,7 +123,7 @@ export function criarPayloadRelatorioAnalitico({
   });
 
   return {
-    versaoContrato: "1.0",
+    versaoContrato: "2.0",
     contexto: {
       periodoSolicitado: {
         inicio: periodoSolicitado.inicio.toISOString(),
@@ -119,6 +135,10 @@ export function criarPayloadRelatorioAnalitico({
       },
       timeZone,
       referencia: referencia.toISOString(),
+      modalidade,
+      tipoAnalise,
+      periodoCompleto,
+      granularidade,
     },
     transacoes: registros,
   };
