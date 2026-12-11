@@ -61,8 +61,8 @@ def _somar_meses(data: datetime, quantidade: int) -> datetime:
     return data.replace(year=ano, month=mes, day=min(data.day, ultimo_dia))
 
 
-def _inicio_comparacao(payload, inicio_local: datetime, fim_atual_local: datetime,
-                       fuso: ZoneInfo) -> tuple[datetime, datetime]:
+def _inicio_comparacao(payload, inicio_local: datetime,
+                       fim_atual_local: datetime) -> tuple[datetime, datetime]:
     modalidade = payload.contexto.modalidade
     periodo_completo = payload.contexto.periodoCompleto
 
@@ -123,7 +123,7 @@ def calcular_comparacao_periodos(payload: PayloadRelatorioAnaliticoSchema) -> di
         fim_atual_local = fim_solicitado_local
 
     inicio_anterior, fim_anterior = _inicio_comparacao(
-        payload, inicio_local, fim_atual_local, fuso
+        payload, inicio_local, fim_atual_local
     )
     inicio_atual = periodo.inicio.astimezone(timezone.utc)
     fim_atual = fim_atual_local.astimezone(timezone.utc)
