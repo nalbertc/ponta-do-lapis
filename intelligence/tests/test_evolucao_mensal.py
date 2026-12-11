@@ -21,8 +21,12 @@ def transacao(id, tipo, valor, estado="realizada", data="2026-01-15T12:00:00.000
 def payload_com(transacoes, inicio="2025-12-01T03:00:00.000Z",
                 fim="2026-03-01T03:00:00.000Z", time_zone="America/Sao_Paulo"):
     return PayloadRelatorioAnaliticoSchema.model_validate({
-        "versaoContrato": "1.0",
+        "versaoContrato": "2.0",
         "contexto": {
+            "modalidade": "personalizado",
+            "tipoAnalise": "retrospectiva",
+            "periodoCompleto": True,
+            "granularidade": "mensal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T00:00:00.000Z",
                 "fimExclusivo": "2026-02-01T00:00:00.000Z",
