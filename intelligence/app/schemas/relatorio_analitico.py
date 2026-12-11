@@ -59,6 +59,12 @@ class ContextoRelatorioSchema(ContratoBase):
     timeZone: str
     referencia: datetime
 
+    @model_validator(mode="after")
+    def validar_classificacao_periodo(self):
+        if self.periodoCompleto != (self.tipoAnalise == "retrospectiva"):
+            raise ValueError("tipoAnalise deve ser coerente com periodoCompleto")
+        return self
+
     @field_validator("timeZone")
     @classmethod
     def validar_time_zone_iana(cls, valor: str) -> str:
