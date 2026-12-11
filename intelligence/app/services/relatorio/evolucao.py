@@ -38,8 +38,10 @@ def _rotulo(inicio: datetime, fim: datetime, granularidade: str) -> str:
         return inicio.strftime("%d/%m/%Y")
     if granularidade == "mensal":
         return inicio.strftime("%m/%Y")
-    ultimo_dia = (fim - timedelta(days=1)).day
-    return f"{inicio:%d/%m}–{ultimo_dia:02d}/{fim:%m/%Y}"
+    ultimo_dia = fim - timedelta(days=1)
+    if inicio.year != ultimo_dia.year:
+        return f"{inicio:%d/%m/%Y}–{ultimo_dia:%d/%m/%Y}"
+    return f"{inicio:%d/%m}–{ultimo_dia:%d/%m/%Y}"
 
 
 def calcular_evolucao(payload: PayloadRelatorioAnaliticoSchema) -> dict:
