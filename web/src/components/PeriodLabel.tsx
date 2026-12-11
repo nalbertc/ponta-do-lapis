@@ -55,6 +55,8 @@ const PeriodLabel: React.FC<Props> = ({
       case "mes":
       case "mensal":
         return format(currentDate, "MMMM yyyy", { locale: ptBR });
+      case "ano":
+        return format(currentDate, "yyyy", { locale: ptBR });
       case "semestral": {
         const inicioMes = currentDate.getMonth() < 6 ? 0 : 6;
         const inicio = new Date(currentDate.getFullYear(), inicioMes, 1);
