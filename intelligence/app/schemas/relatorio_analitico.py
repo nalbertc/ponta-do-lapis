@@ -50,6 +50,10 @@ class IntervaloRelatorioSchema(ContratoBase):
 
 
 class ContextoRelatorioSchema(ContratoBase):
+    modalidade: Literal["semanal", "mensal", "semestral", "personalizado"]
+    tipoAnalise: Literal["acompanhamento", "retrospectiva"]
+    periodoCompleto: bool
+    granularidade: Literal["diaria", "semanal", "mensal"]
     periodoSolicitado: IntervaloRelatorioSchema
     janelaAnalise: IntervaloRelatorioSchema
     timeZone: str
@@ -142,6 +146,6 @@ class TransacaoRelatorioSchema(ContratoBase):
 
 
 class PayloadRelatorioAnaliticoSchema(ContratoBase):
-    versaoContrato: Literal["1.0"]
+    versaoContrato: Literal["2.0"]
     contexto: ContextoRelatorioSchema
     transacoes: list[TransacaoRelatorioSchema]
