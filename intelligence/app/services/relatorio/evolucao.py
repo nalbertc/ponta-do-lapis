@@ -1,6 +1,6 @@
-"""Série mensal de receitas, despesas e saldo na janela de análise."""
+"""Evolução temporal de receitas, despesas e saldo no período solicitado."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
@@ -13,83 +13,118 @@ def _formatar(valor: Decimal) -> str:
     return str(valor.quantize(_CENTAVO, rounding=ROUND_HALF_UP))
 
 
-def _proximo_mes(ano: int, mes: int) -> tuple[int, int]:
-    return (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+def _inicio_grupo(data: datetime, granularidade: str, fuso: ZoneInfo) -> datetime:
+    if granularidade == "diaria":
+        return datetime(data.year, data.month, data.day, tzinfo=fuso)
+    if granularidade == "semanal":
+        dia = data.date() - timedelta(days=data.weekday())
+        return datetime(dia.year, dia.month, dia.day, tzinfo=fuso)
+    return datetime(data.year, data.month, 1, tzinfo=fuso)
 
 
-def calcular_evolucao_mensal(payload: PayloadRelatorioAnaliticoSchema) -> dict:
-    """Agrupa realizados por mês-calendário na janelaAnalise.
+def _proximo_grupo(inicio: datetime, granularidade: str) -> datetime:
+    if granularidade == "diaria":
+        return inicio + timedelta(days=1)
+    if granularidade == "semanal":
+        return inicio + timedelta(days=7)
+    ano, mes = inicio.year, inicio.month
+    if mes == 12:
+        return datetime(ano + 1, 1, 1, tzinfo=inicio.tzinfo)
+    return datetime(ano, mes + 1, 1, tzinfo=inicio.tzinfo)
 
-    A janela é semiaberta [início, fim). Os meses de borda podem ser parciais:
-    entram somente transações que estejam dentro da janela. Meses sem
-    movimentação são retornados com valores e quantidades iguais a zero.
-    O mês é determinado após converter dataLancamento para o fuso IANA.
+
+def _rotulo(inicio: datetime, fim: datetime, granularidade: str) -> str:
+    if granularidade == "diaria":
+        return inicio.strftime("%d/%m/%Y")
+    if granularidade == "mensal":
+        return inicio.strftime("%m/%Y")
+    ultimo_dia = (fim - timedelta(days=1)).day
+    return f"{inicio:%d/%m}–{ultimo_dia:02d}/{fim:%m/%Y}"
+
+
+def calcular_evolucao(payload: PayloadRelatorioAnaliticoSchema) -> dict:
+    """Agrupa somente o período solicitado, limitado à referência no acompanhamento.
+
+    Os grupos seguem o calendário local: dia, semana iniciada na segunda-feira
+    ou mês. Os intervalos retornados são semiabertos e recortados ao período
+    efetivamente observado. Somente transações realizadas são contabilizadas.
     """
-    janela = payload.contexto.janelaAnalise
-    fuso = ZoneInfo(payload.contexto.timeZone)
-    inicio_local = janela.inicio.astimezone(fuso)
-    fim_local = janela.fimExclusivo.astimezone(fuso)
+    contexto = payload.contexto
+    fuso = ZoneInfo(contexto.timeZone)
+    periodo = contexto.periodoSolicitado
+    inicio_local = periodo.inicio.astimezone(fuso)
+    fim_local = periodo.fimExclusivo.astimezone(fuso)
 
-    ano, mes = inicio_local.year, inicio_local.month
-    meses: dict[str, dict] = {}
+    if contexto.tipoAnalise == "acompanhamento":
+        fim_local = min(fim_local, contexto.referencia.astimezone(fuso))
 
-    while datetime(ano, mes, 1, tzinfo=fuso) < fim_local:
-        inicio_mes_local = datetime(ano, mes, 1, tzinfo=fuso)
-        proximo_ano, proximo_mes = _proximo_mes(ano, mes)
-        fim_mes_local = datetime(proximo_ano, proximo_mes, 1, tzinfo=fuso)
-        chave = f"{ano:04d}-{mes:02d}"
-        meses[chave] = {
+    inicio_utc = inicio_local.astimezone(timezone.utc)
+    fim_utc = fim_local.astimezone(timezone.utc)
+    periodo_saida = {
+        "inicio": inicio_utc.isoformat(),
+        "fimExclusivo": fim_utc.isoformat(),
+        "timeZone": contexto.timeZone,
+    }
+
+    if fim_utc <= inicio_utc:
+        return {"periodo": periodo_saida, "agrupamentos": []}
+
+    granularidade = contexto.granularidade
+    cursor = _inicio_grupo(inicio_local, granularidade, fuso)
+    grupos: list[dict] = []
+
+    while cursor.astimezone(timezone.utc) < fim_utc:
+        proximo = _proximo_grupo(cursor, granularidade)
+        inicio_grupo = max(cursor, inicio_local)
+        fim_grupo = min(proximo, fim_local)
+        grupos.append({
+            "inicio": inicio_grupo.astimezone(timezone.utc).isoformat(),
+            "fimExclusivo": fim_grupo.astimezone(timezone.utc).isoformat(),
+            "rotulo": _rotulo(cursor, proximo, granularidade),
             "receitas": Decimal("0"),
             "despesas": Decimal("0"),
             "quantidadeReceitas": 0,
             "quantidadeDespesas": 0,
-            "parcial": inicio_mes_local < inicio_local or fim_mes_local > fim_local,
-        }
-        ano, mes = proximo_ano, proximo_mes
+            "parcial": inicio_grupo != cursor or fim_grupo != proximo,
+        })
+        cursor = proximo
 
     for transacao in payload.transacoes:
-        data = transacao.dataLancamento
-        if not (janela.inicio <= data < janela.fimExclusivo):
+        data_utc = transacao.dataLancamento.astimezone(timezone.utc)
+        if not (inicio_utc <= data_utc < fim_utc):
             continue
-        if transacao.estado != "realizada":
-            continue
-        if transacao.tipo not in ("receita", "despesa"):
+        if transacao.estado != "realizada" or transacao.tipo not in ("receita", "despesa"):
             continue
 
-        data_local = data.astimezone(fuso)
-        chave = f"{data_local.year:04d}-{data_local.month:02d}"
-        grupo = meses.get(chave)
-        if grupo is None:
-            continue
-
-        campo_valor = "receitas" if transacao.tipo == "receita" else "despesas"
-        campo_quantidade = (
-            "quantidadeReceitas"
-            if transacao.tipo == "receita"
-            else "quantidadeDespesas"
-        )
-        grupo[campo_valor] += Decimal(transacao.valor)
-        grupo[campo_quantidade] += 1
+        data_local = transacao.dataLancamento.astimezone(fuso)
+        inicio_bucket = _inicio_grupo(data_local, granularidade, fuso)
+        for grupo in grupos:
+            inicio_grupo_utc = datetime.fromisoformat(grupo["inicio"])
+            fim_grupo_utc = datetime.fromisoformat(grupo["fimExclusivo"])
+            if inicio_grupo_utc <= data_utc < fim_grupo_utc:
+                campo_valor = "receitas" if transacao.tipo == "receita" else "despesas"
+                campo_quantidade = (
+                    "quantidadeReceitas" if transacao.tipo == "receita"
+                    else "quantidadeDespesas"
+                )
+                grupo[campo_valor] += Decimal(transacao.valor)
+                grupo[campo_quantidade] += 1
+                break
 
     serie = []
-    for mes_ref, valores in meses.items():
-        receitas = valores["receitas"]
-        despesas = valores["despesas"]
+    for grupo in grupos:
+        receitas = grupo["receitas"]
+        despesas = grupo["despesas"]
         serie.append({
-            "mes": mes_ref,
+            "inicio": grupo["inicio"],
+            "fimExclusivo": grupo["fimExclusivo"],
+            "rotulo": grupo["rotulo"],
             "receitas": _formatar(receitas),
             "despesas": _formatar(despesas),
             "saldo": _formatar(receitas - despesas),
-            "quantidadeReceitas": valores["quantidadeReceitas"],
-            "quantidadeDespesas": valores["quantidadeDespesas"],
-            "parcial": valores["parcial"],
+            "quantidadeReceitas": grupo["quantidadeReceitas"],
+            "quantidadeDespesas": grupo["quantidadeDespesas"],
+            "parcial": grupo["parcial"],
         })
 
-    return {
-        "periodo": {
-            "inicio": janela.inicio.isoformat(),
-            "fimExclusivo": janela.fimExclusivo.isoformat(),
-            "timeZone": payload.contexto.timeZone,
-        },
-        "meses": serie,
-    }
+    return {"periodo": periodo_saida, "agrupamentos": serie}
