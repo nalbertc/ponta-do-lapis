@@ -98,7 +98,6 @@ def calcular_evolucao(payload: PayloadRelatorioAnaliticoSchema) -> dict:
         if transacao.estado != "realizada" or transacao.tipo not in ("receita", "despesa"):
             continue
 
-        data_local = transacao.dataLancamento.astimezone(fuso)
         for grupo in grupos:
             inicio_grupo_utc = datetime.fromisoformat(grupo["inicio"])
             fim_grupo_utc = datetime.fromisoformat(grupo["fimExclusivo"])
