@@ -186,6 +186,11 @@ export default {
         return res.status(400).json({ message: "Intervalo de análise inválido." });
       }
 
+      const referencia = new Date();
+      if (inicioPeriodo > referencia) {
+        return res.status(400).json({ message: "O período de análise não pode começar no futuro." });
+      }
+
       const inicioLocal = toZonedTime(inicioPeriodo, timeZone);
       const fimLocal = toZonedTime(fimPeriodo, timeZone);
       const periodoAlinhadoAMeses =
@@ -219,7 +224,6 @@ export default {
       );
       const inicioJanela =
         inicioComparacao < inicioEvolucao ? inicioComparacao : inicioEvolucao;
-      const referencia = new Date();
       const periodoCompleto = fimPeriodo <= referencia;
       const tipoAnalise = periodoCompleto ? "retrospectiva" : "acompanhamento";
       const duracaoDias = (fimPeriodo.getTime() - inicioPeriodo.getTime()) / 86_400_000;
