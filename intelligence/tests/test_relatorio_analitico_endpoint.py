@@ -139,6 +139,14 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertEqual(resultado["comparacaoPeriodos"]["anterior"]["despesas"], "100.00")
         self.assertEqual(resultado["comparacaoPeriodos"]["variacaoAbsoluta"]["despesas"], "-90.00")
         self.assertEqual(resultado["comparacaoPeriodos"]["variacaoPercentual"]["despesas"], "-90.00")
+        self.assertEqual(
+            resultado["evolucao"]["periodo"]["inicio"],
+            "2026-01-01T03:00:00+00:00",
+        )
+        self.assertEqual(
+            resultado["evolucao"]["periodo"]["fimExclusivo"],
+            "2026-02-01T03:00:00+00:00",
+        )
         mes_atual = next(
             item for item in resultado["evolucao"]["agrupamentos"]
             if item["quantidadeDespesas"] == 1
