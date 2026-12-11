@@ -137,6 +137,10 @@ class TestEvolucao(unittest.TestCase):
             referencia="2026-01-10T12:00:00.000Z",
         ))
         self.assertEqual(resultado["agrupamentos"], [])
+        self.assertEqual(
+            resultado["periodo"]["fimExclusivo"],
+            resultado["periodo"]["inicio"],
+        )
 
 
 if __name__ == "__main__":
