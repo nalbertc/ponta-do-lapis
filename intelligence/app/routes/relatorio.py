@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.categorias import calcular_despesas_por_categoria
 from app.services.relatorio.comparacao import calcular_comparacao_periodos
-from app.services.relatorio.evolucao import calcular_evolucao_mensal
+from app.services.relatorio.evolucao import calcular_evolucao
 from app.services.relatorio.resumo import calcular_resumo_financeiro
 
 router = APIRouter()
@@ -48,7 +48,7 @@ def gerar_relatorio_analitico(
     resumo = calcular_resumo_financeiro(payload)
     categorias = calcular_despesas_por_categoria(payload)
     comparacao = calcular_comparacao_periodos(payload)
-    evolucao = calcular_evolucao_mensal(payload)
+    evolucao = calcular_evolucao(payload)
 
     return {
         "status": "concluido",
@@ -56,5 +56,5 @@ def gerar_relatorio_analitico(
         "resumo": resumo,
         "categorias": categorias,
         "comparacaoPeriodos": comparacao,
-        "evolucaoMensal": evolucao,
+        "evolucao": evolucao,
     }
