@@ -20,8 +20,12 @@ def transacao(id, tipo, valor, estado="realizada", data="2026-01-15T12:00:00.000
 
 def payload_com(transacoes, inicio_janela="2025-02-01T00:00:00.000Z"):
     return PayloadRelatorioAnaliticoSchema.model_validate({
-        "versaoContrato": "1.0",
+        "versaoContrato": "2.0",
         "contexto": {
+            "modalidade": "personalizado",
+            "tipoAnalise": "retrospectiva",
+            "periodoCompleto": True,
+            "granularidade": "mensal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T00:00:00.000Z",
                 "fimExclusivo": "2026-02-01T00:00:00.000Z",
@@ -133,7 +137,7 @@ class TestComparacaoPeriodos(unittest.TestCase):
 
     def test_nao_disponibiliza_comparacao_quando_janela_nao_cobre_periodo_atual(self):
         dados = {
-            "versaoContrato": "1.0",
+            "versaoContrato": "2.0",
             "contexto": {
                 "periodoSolicitado": {
                     "inicio": "2026-01-01T00:00:00.000Z",
@@ -156,7 +160,7 @@ class TestComparacaoPeriodos(unittest.TestCase):
 
     def test_compara_mes_calendario_anterior_mesmo_com_duracoes_diferentes(self):
         payload = PayloadRelatorioAnaliticoSchema.model_validate({
-            "versaoContrato": "1.0",
+            "versaoContrato": "2.0",
             "contexto": {
                 "periodoSolicitado": {
                     "inicio": "2026-02-01T03:00:00.000Z",
