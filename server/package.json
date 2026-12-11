@@ -7,6 +7,7 @@
     "dev": "ts-node-dev --respawn --clear --transpile-only --exit-child --watch src src/server.ts",
     "vercel-build": "prisma generate && prisma db push && prisma db seed",
     "start": "ts-node src/server.js",
+    "data": "ts-node prisma/importar-transacoes.ts",
     "mock": "ts-node prisma/mock.ts",
     "test": "ts-node tests/calcularProximaExecucao.test.ts && ts-node tests/formatarTransacoes.test.ts && ts-node tests/transacoesFuturas.test.ts && ts-node tests/obrigacoes.test.ts && ts-node tests/estadoFinanceiro.test.ts && ts-node tests/relatorioAnalitico.test.ts && ts-node tests/relatorioAnaliticoHttp.test.ts && ts-node tests/filtroContaDoUsuario.test.ts"
   },
