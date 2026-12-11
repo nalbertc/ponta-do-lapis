@@ -139,6 +139,10 @@ class TestComparacaoPeriodos(unittest.TestCase):
         dados = {
             "versaoContrato": "2.0",
             "contexto": {
+                "modalidade": "mensal",
+                "tipoAnalise": "retrospectiva",
+                "periodoCompleto": True,
+                "granularidade": "mensal",
                 "periodoSolicitado": {
                     "inicio": "2026-01-01T00:00:00.000Z",
                     "fimExclusivo": "2026-02-01T00:00:00.000Z",
@@ -162,6 +166,10 @@ class TestComparacaoPeriodos(unittest.TestCase):
         payload = PayloadRelatorioAnaliticoSchema.model_validate({
             "versaoContrato": "2.0",
             "contexto": {
+                "modalidade": "mensal",
+                "tipoAnalise": "retrospectiva",
+                "periodoCompleto": True,
+                "granularidade": "mensal",
                 "periodoSolicitado": {
                     "inicio": "2026-02-01T03:00:00.000Z",
                     "fimExclusivo": "2026-03-01T03:00:00.000Z",
