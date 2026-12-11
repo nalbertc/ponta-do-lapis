@@ -73,9 +73,13 @@ test("monta contrato versionado com classificação, decimal exato e contexto te
     janelaAnalise,
     timeZone: "America/Belem",
     referencia,
+    modalidade: "mensal",
+    tipoAnalise: "retrospectiva",
+    periodoCompleto: true,
+    granularidade: "semanal",
   });
 
-  assert.equal(payload.versaoContrato, "1.0");
+  assert.equal(payload.versaoContrato, "2.0");
   assert.equal(payload.contexto.timeZone, "America/Belem");
   assert.equal(payload.contexto.referencia, referencia.toISOString());
   assert.equal(payload.transacoes[0].valor, "123456789.123456");
