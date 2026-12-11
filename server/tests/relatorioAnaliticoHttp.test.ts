@@ -88,17 +88,24 @@ const respostaValida = {
     variacaoAbsoluta: { receitas: "0.00", despesas: "0.00", saldo: "0.00" },
     variacaoPercentual: { receitas: "0.00", despesas: "0.00", saldo: "0.00" },
   },
-  evolucaoMensal: {
+  evolucao: {
     periodo: {
-      inicio: "2026-09-01T03:00:00.000Z",
+      inicio: "2026-12-01T03:00:00.000Z",
       fimExclusivo: "2027-01-01T03:00:00.000Z",
       timeZone: "America/Belem",
     },
-    meses: [
-      { mes: "2026-09", receitas: "0.00", despesas: "0.00", saldo: "0.00", quantidadeReceitas: 0, quantidadeDespesas: 0, parcial: false },
-      { mes: "2026-10", receitas: "0.00", despesas: "0.00", saldo: "0.00", quantidadeReceitas: 0, quantidadeDespesas: 0, parcial: false },
-      { mes: "2026-11", receitas: "0.00", despesas: "0.00", saldo: "0.00", quantidadeReceitas: 0, quantidadeDespesas: 0, parcial: false },
-      { mes: "2026-12", receitas: "0.00", despesas: "0.00", saldo: "0.00", quantidadeReceitas: 0, quantidadeDespesas: 0, parcial: false },
+    agrupamentos: [
+      {
+        inicio: "2026-12-01T03:00:00.000Z",
+        fimExclusivo: "2026-12-08T03:00:00.000Z",
+        rotulo: "01/12–07/12/2026",
+        receitas: "0.00",
+        despesas: "0.00",
+        saldo: "0.00",
+        quantidadeReceitas: 0,
+        quantidadeDespesas: 0,
+        parcial: true,
+      },
     ],
   },
 };
