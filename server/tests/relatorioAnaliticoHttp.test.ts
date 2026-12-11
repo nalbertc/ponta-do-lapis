@@ -7,8 +7,12 @@ import {
 import type { PayloadRelatorioAnalitico } from "../src/utils/relatorioAnalitico";
 
 const payload = {
-  versaoContrato: "1.0",
+  versaoContrato: "2.0",
   contexto: {
+    modalidade: "mensal",
+    tipoAnalise: "retrospectiva",
+    periodoCompleto: true,
+    granularidade: "semanal",
     periodoSolicitado: {
       inicio: "2026-12-01T03:00:00.000Z",
       fimExclusivo: "2027-01-01T03:00:00.000Z",
