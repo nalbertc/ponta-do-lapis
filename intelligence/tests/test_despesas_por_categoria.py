@@ -6,8 +6,12 @@ from app.services.relatorio.categorias import calcular_despesas_por_categoria
 
 def payload_com(transacoes):
     return PayloadRelatorioAnaliticoSchema.model_validate({
-        "versaoContrato": "1.0",
+        "versaoContrato": "2.0",
         "contexto": {
+            "modalidade": "personalizado",
+            "tipoAnalise": "retrospectiva",
+            "periodoCompleto": True,
+            "granularidade": "mensal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T00:00:00.000Z",
                 "fimExclusivo": "2026-02-01T00:00:00.000Z",
