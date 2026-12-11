@@ -20,7 +20,6 @@ export default {
     const createIntervaloReqQuery = z.object({
       dataInicio: z.string().datetime({ offset: true }).optional(),
       dataFim: z.string().datetime({ offset: true }).optional(),
-      modalidade: z.enum(["semanal", "mensal", "semestral", "personalizado"]).default("personalizado"),
       timeZone: z.string().refine((value) => {
         try {
           new Intl.DateTimeFormat("en-US", { timeZone: value });
@@ -161,6 +160,7 @@ export default {
     const createIntervaloReqQuery = z.object({
       dataInicio: z.string().datetime({ offset: true }),
       dataFim: z.string().datetime({ offset: true }),
+      modalidade: z.enum(["semanal", "mensal", "semestral", "personalizado"]).default("personalizado"),
       timeZone: z.string().refine((value) => {
         try {
           new Intl.DateTimeFormat("en-US", { timeZone: value });
