@@ -75,6 +75,8 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertIsNone(dados["indicadores"]["volatilidadeMensalDespesasPercentual"])
         self.assertEqual(dados["indicadores"]["quantidadeMesesCompletos"], 1)
         self.assertTrue(dados["comparacaoPeriodos"]["disponivel"])
+        self.assertFalse(dados["comparacaoTrimestres"]["disponivel"])
+        self.assertEqual(dados["comparacaoTrimestres"]["motivo"], "modalidade_nao_semestral")
         self.assertEqual(dados["comparacaoPeriodos"]["atual"]["despesas"], "125.50")
         mes_atual = next(item for item in dados["evolucao"]["agrupamentos"] if item["quantidadeDespesas"] == 1)
         self.assertEqual(mes_atual["despesas"], "125.50")
