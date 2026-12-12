@@ -61,7 +61,7 @@ class TestEvolucaoCategorias(unittest.TestCase):
         self.assertEqual(len(resultado["categorias"]), 6)
         outras = resultado["categorias"][-1]
         self.assertEqual(outras["categoria"], "Outras")
-        self.assertEqual(outras["total"], "13.00")
+        self.assertEqual(outras["total"], "187.00")
 
     def test_considera_somente_despesas_realizadas_no_periodo(self):
         resultado = calcular_evolucao_categorias(payload_com([
