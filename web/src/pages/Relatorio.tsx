@@ -547,6 +547,9 @@ export function Relatorio() {
                             ? "Comparação do trecho transcorrido do segundo trimestre com o mesmo intervalo do primeiro trimestre."
                             : "Comparação entre os dois trimestres completos do semestre."}
                         </Text>
+                        <Text size="sm">
+                          Intervalos: 1º trimestre ({dayjs(analise.comparacaoTrimestres.periodos.trimestre1.inicio).format("DD/MM/YYYY")} a {dayjs(analise.comparacaoTrimestres.periodos.trimestre1.fimExclusivo).subtract(1, "millisecond").format("DD/MM/YYYY")}) · 2º trimestre ({dayjs(analise.comparacaoTrimestres.periodos.trimestre2.inicio).format("DD/MM/YYYY")} a {dayjs(analise.comparacaoTrimestres.periodos.trimestre2.fimExclusivo).subtract(1, "millisecond").format("DD/MM/YYYY")})
+                        </Text>
                         <div className="overflow-x-auto mt-2">
                           <table className="w-full text-sm text-left">
                             <thead>
