@@ -116,6 +116,15 @@ const respostaValida = {
       },
     ],
   },
+  evolucaoCategorias: {
+    periodo: {
+      inicio: "2026-12-01T03:00:00.000Z",
+      fimExclusivo: "2027-01-01T03:00:00.000Z",
+      timeZone: "America/Belem",
+    },
+    granularidade: "semanal",
+    categorias: [],
+  },
 };
 
 test("envia payload ao Python com token interno e timeout", async () => {
