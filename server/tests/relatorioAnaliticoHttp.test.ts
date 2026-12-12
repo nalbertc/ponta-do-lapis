@@ -96,6 +96,11 @@ const respostaValida = {
     variacaoAbsoluta: { receitas: "0.00", despesas: "0.00", saldo: "0.00" },
     variacaoPercentual: { receitas: "0.00", despesas: "0.00", saldo: "0.00" },
   },
+  comparacaoTrimestres: {
+    disponivel: false,
+    motivo: "modalidade_nao_semestral",
+    periodos: null,
+  },
   evolucao: {
     periodo: {
       inicio: "2026-12-01T03:00:00.000Z",
