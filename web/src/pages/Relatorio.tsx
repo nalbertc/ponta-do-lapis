@@ -97,6 +97,11 @@ interface ResultadoRelatorioAnalitico {
     projecoes: { receitas: string; despesas: string; saldo: string };
     receitasNaoRealizadas: { valor: string; quantidade: number };
   };
+  indicadores: {
+    taxaPoupancaPercentual: string | null;
+    comprometimentoRendaPercentual: string | null;
+    concentracaoTop3CategoriasPercentual: string | null;
+  };
   categorias: {
     totalDespesasRealizadas: string;
     quantidadeCategorias: number;
@@ -435,6 +440,29 @@ export function Relatorio() {
                         <div className="font-bold text-lg">{formatarMoeda(value)}</div>
                       </div>
                     ))}
+                  </div>
+
+                  <div>
+                    <Heading size="sm">Indicadores financeiros</Heading>
+                    <Text size="sm">
+                      Indicadores calculados sobre receitas e despesas realizadas no período.
+                    </Text>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+                      {([
+                        ["Taxa de poupança", analise.indicadores.taxaPoupancaPercentual],
+                        ["Comprometimento da renda", analise.indicadores.comprometimentoRendaPercentual],
+                        ["Concentração das 3 maiores categorias", analise.indicadores.concentracaoTop3CategoriasPercentual],
+                      ] as const).map(([titulo, valor]) => (
+                        <div key={titulo} className="rounded-lg border border-slate-400/30 p-3">
+                          <Text size="sm">{titulo}</Text>
+                          <div className="font-bold text-lg">
+                            {valor === null
+                              ? "Indisponível (sem base de cálculo)"
+                              : `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   <div>
