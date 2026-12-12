@@ -162,6 +162,25 @@ class TestIndicadoresFinanceiros(unittest.TestCase):
         self.assertEqual(resultado["mediaMensalDespesas"], "100.00")
         self.assertIsNone(resultado["volatilidadeMensalDespesasPercentual"])
 
+    def test_acompanhamento_nao_considera_mes_atual_incompleto(self):
+        payload = payload_com(
+            [
+                transacao("jan", "despesa", "100.00", data="2026-01-15T12:00:00.000Z"),
+                transacao("fev", "despesa", "300.00", data="2026-02-15T12:00:00.000Z"),
+                transacao("mar", "despesa", "900.00", data="2026-03-10T12:00:00.000Z"),
+            ],
+            inicio="2026-01-01T03:00:00.000Z",
+            fim="2026-04-01T03:00:00.000Z",
+            tipo_analise="acompanhamento",
+            referencia="2026-03-15T12:00:00.000Z",
+        )
+
+        resultado = calcular_indicadores_financeiros(payload)
+
+        self.assertEqual(resultado["quantidadeMesesCompletos"], 2)
+        self.assertEqual(resultado["mediaMensalDespesas"], "200.00")
+        self.assertIsNone(resultado["volatilidadeMensalDespesasPercentual"])
+
     def test_volatilidade_exige_tres_meses_completos_e_media_positiva(self):
         dois_meses = payload_com(
             [
