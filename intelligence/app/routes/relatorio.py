@@ -9,6 +9,7 @@ from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.categorias import calcular_despesas_por_categoria
 from app.services.relatorio.comparacao import calcular_comparacao_periodos
 from app.services.relatorio.evolucao import calcular_evolucao
+from app.services.relatorio.indicadores import calcular_indicadores_financeiros
 from app.services.relatorio.resumo import calcular_resumo_financeiro
 
 router = APIRouter()
@@ -49,12 +50,14 @@ def gerar_relatorio_analitico(
     categorias = calcular_despesas_por_categoria(payload)
     comparacao = calcular_comparacao_periodos(payload)
     evolucao = calcular_evolucao(payload)
+    indicadores = calcular_indicadores_financeiros(resumo, categorias)
 
     return {
         "status": "concluido",
         "versaoContrato": payload.versaoContrato,
         "resumo": resumo,
         "categorias": categorias,
+        "indicadores": indicadores,
         "comparacaoPeriodos": comparacao,
         "evolucao": evolucao,
     }
