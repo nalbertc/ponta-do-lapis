@@ -6,7 +6,18 @@ import { getCurrentUser } from "../utils/getUser";
 export default {
   async getAllmetas(req: Request, res: Response) {
     try {
-      const metas = await prisma.meta.findMany({});
+      const user = await getCurrentUser(req);
+
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
+      const metas = await prisma.meta.findMany({
+        where: {
+          usuarioId: user.id,
+        },
+      });
+
       return res.status(200).json(metas);
     } catch (error) {
       console.error(error);
@@ -24,7 +35,7 @@ export default {
 
       const metas = await prisma.meta.findMany({
         where: {
-          id: user.id,
+          usuarioId: user.id,
         },
       });
 
@@ -37,17 +48,23 @@ export default {
 
   async visualizarMeta(req: Request, res: Response) {
     try {
-      const gettransacaoRequestParams = z.object({
-        metaId: z.string(),
-      });
+      const { metaId } = z.object({ metaId: z.string() }).parse(req.params);
+      const user = await getCurrentUser(req);
 
-      const { metaId } = gettransacaoRequestParams.parse(req.params);
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
 
-      const meta = await prisma.meta.findUnique({
+      const meta = await prisma.meta.findFirst({
         where: {
           id: metaId,
+          usuarioId: user.id,
         },
       });
+
+      if (!meta) {
+        return res.status(404).json("Meta não encontrada");
+      }
 
       return res.status(200).json(meta);
     } catch (error) {

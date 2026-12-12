@@ -136,27 +136,27 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
     }
   }
 
-  const handleBlur = async () => {
-    // Se o usuário sair do campo e tiver algo digitado, faz a consulta
-    if (tipo !== "transferencia" && descricao.length > 3 && tipo !== "0") {
+  // const handleBlur = async () => {
+  //   // Se o usuário sair do campo e tiver algo digitado, faz a consulta
+  //   if (tipo !== "transferencia" && descricao.length > 3 && tipo !== "0") {
 
-      try {
-        const { data } = await api.post("/teste", {
-          descricao,
-          tipoTransacao: tipo
-        })
+  //     try {
+  //       const { data } = await api.post("/teste", {
+  //         descricao,
+  //         tipoTransacao: tipo
+  //       })
 
-        if (data.categoria_prevista) {
-          setCategoria(data.id_categoria)
-          setCategoriaSujerida(true)
+  //       if (data.categoria_prevista) {
+  //         setCategoria(data.id_categoria)
+  //         setCategoriaSujerida(true)
 
-        }
-        console.log(data)
-      } catch (error) {
-        alert(error)
-      }
-    }
-  };
+  //       }
+  //       console.log(data)
+  //     } catch (error) {
+  //       alert(error)
+  //     }
+  //   }
+  // };
 
   function calcularDataPagamentoSugerida(
     dataLancamento: Date,
@@ -373,7 +373,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                 <div className="flex flex-col gap-1">
                   <Text className="font-semibold">Notas</Text>
                   <div className="flex items-center gap-2">
-                    <Input placeholder="Descrição" value={descricao} onChange={e => setDescricao(e.target.value)} disabled={tipo === "0"} onBlur={handleBlur} />
+                    <Input placeholder="Descrição" value={descricao} onChange={e => setDescricao(e.target.value)} disabled={tipo === "0"} />
 
                     <ModalScanQRCode
                       setValor={setValor}

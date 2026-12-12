@@ -14,6 +14,7 @@ export interface ITransacaoFormatada {
   descricao: string;
   tipo: TipoTransacao;
   valor: number;
+  valorDecimal: string;
   pago: boolean;
   ativa?: boolean;
   pagarAte?: Date | null;
@@ -137,6 +138,7 @@ export async function getTransacoesPeriodo(
 
       tipo: t.tipo,
       valor: Number(t.valor),
+      valorDecimal: t.valor.toString(),
       pago: t.pago,
       categoriaId: t.Categoria?.id ?? "",
       categoria: t.Categoria?.nome ?? "",
@@ -191,6 +193,7 @@ export async function getTransacoesPeriodo(
       }`,
       tipo: ag.Transacao.tipo,
       valor: Number(ag.Transacao.valor),
+      valorDecimal: ag.Transacao.valor.toString(),
       pago: ag.pago,
       ativa: ag.ativa,
       categoriaId: ag.Transacao.Categoria?.id ?? "",
@@ -257,6 +260,7 @@ export async function getTransacoesPeriodo(
           descricao: `${ag.Transacao.descricao} ${numeroParcela}/${quantParcelas}`,
           tipo: ag.Transacao.tipo,
           valor: Number(ag.valor),
+          valorDecimal: ag.valor.toString(),
           pago: false,
           usuarioId,
           categoria: ag.Transacao.Categoria?.nome ?? "",

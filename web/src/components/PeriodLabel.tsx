@@ -46,15 +46,23 @@ const PeriodLabel: React.FC<Props> = ({
     switch (periodType) {
       case "dia":
         return format(currentDate, "dd 'de' MMMM 'de' yyyy", { locale: ptBR });
-      case "semana": {
+      case "semana":
+      case "semanal": {
         const start = startOfWeek(currentDate, { weekStartsOn: 1 });
         const end = endOfWeek(currentDate, { weekStartsOn: 1 });
         return `${format(start, "EE", { locale: ptBR })} ${format(start, "dd/MM")} - ${format(end, "EEE", { locale: ptBR })} ${format(end, "dd/MM")} de ${format(currentDate, "yyyy", { locale: ptBR })}`;
       }
       case "mes":
+      case "mensal":
         return format(currentDate, "MMMM yyyy", { locale: ptBR });
       case "ano":
         return format(currentDate, "yyyy", { locale: ptBR });
+      case "semestral": {
+        const inicioMes = currentDate.getMonth() < 6 ? 0 : 6;
+        const inicio = new Date(currentDate.getFullYear(), inicioMes, 1);
+        const fim = new Date(currentDate.getFullYear(), inicioMes + 6, 0);
+        return `${format(inicio, "MMM", { locale: ptBR })} - ${format(fim, "MMM yyyy", { locale: ptBR })}`;
+      }
       default:
         return "";
     }

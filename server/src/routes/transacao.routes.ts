@@ -4,7 +4,11 @@ import { ensureAuthenticated } from "../middlewares/authentication";
 
 export const transacaoRoutes = Router();
 
-transacaoRoutes.get("/", TransacaoController.getAllTransactions);
+transacaoRoutes.get(
+  "/",
+  ensureAuthenticated,
+  TransacaoController.getAllTransactions
+);
 transacaoRoutes.get(
   "/usuario",
   ensureAuthenticated,

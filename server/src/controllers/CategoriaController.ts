@@ -7,9 +7,22 @@ import { getCurrentUser } from "../utils/getUser";
 export default {
   async getAllCategorias(req: Request, res: Response) {
     try {
+      const user = await getCurrentUser(req);
+
+      if (!user) {
+        return res.status(404).json("Usuário não encontrado");
+      }
+
       const categorias = await prisma.categoria.findMany({
+        where: {
+          OR: [{ usuarioId: user.id }, { usuarioId: null }],
+        },
         include: {
-          subcategorias: true,
+          subcategorias: {
+            where: {
+              usuarioId: user.id,
+            },
+          },
         },
       });
       return res.status(200).json(categorias);
@@ -26,6 +39,7 @@ export default {
       if (!user) {
         return res.status(404).json("Usuário não encontrado");
       }
+
       const categorias = await prisma.categoria.findMany({
         where: {
           OR: [{ usuarioId: user.id }, { usuarioId: null }],
@@ -36,7 +50,6 @@ export default {
               usuarioId: user.id,
             },
           },
-          // Transacao: true,
         },
       });
       return res.status(200).json(categorias);
@@ -48,21 +61,17 @@ export default {
 
   async visualizarCategoria(req: Request, res: Response) {
     try {
-      const getCategoriaRequestParams = z.object({
-        categoriaId: z.string(),
-      });
-
-      const { categoriaId } = getCategoriaRequestParams.parse(req.params);
-
+      const { categoriaId } = z.object({ categoriaId: z.string() }).parse(req.params);
       const user = await getCurrentUser(req);
 
       if (!user) {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const categoria = await prisma.categoria.findUnique({
+      const categoria = await prisma.categoria.findFirst({
         where: {
           id: categoriaId,
+          OR: [{ usuarioId: user.id }, { usuarioId: null }],
         },
         include: {
           subcategorias: {
@@ -70,13 +79,11 @@ export default {
               usuarioId: user.id,
             },
           },
-          Usuario: true,
-          Transacao: true,
         },
       });
 
       if (!categoria) {
-        return res.status(404).json("Categoria não encontrado");
+        return res.status(404).json("Categoria não encontrada");
       }
 
       return res.status(200).json(categoria);
@@ -105,7 +112,7 @@ export default {
         return res.status(404).json("Usuário não encontrado");
       }
 
-      const novaCategoria = await prisma.categoria.create({
+      await prisma.categoria.create({
         data: {
           tipo,
           nome,

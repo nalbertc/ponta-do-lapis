@@ -44,27 +44,45 @@ export function Dashboard() {
   const [dashboard, setDashboard] = useState<IDashboard>({} as IDashboard)
   const [transacaoTipo, setTransacaoTipo] = useState<"despesa" | "receita">("despesa")
   const [selectAvanco, setSelectAvanco] = useState<"meses" | "dias">("meses")
-  const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date("2025-12-20"))));
+  const [dataInicio, _setDataInicio] = useState(toLocalDateTimeString(startOfMonth(new Date())));
   const [dataFim, _setDataFim] = useState(toLocalDateTimeString(endOfMonth(new Date())));
   const { notifications, setNumberNotif } = useGlobal()
 
   const [refresh] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const periodo = toApiPeriod(dataInicio, dataFim);
-      const { data } = await api.get("/dashboard", { params: periodo })
+    let consultaAtiva = true;
 
-      setDashboard(data)
+    (async () => {
+      try {
+        const periodo = toApiPeriod(dataInicio, dataFim);
+        const { data } = await api.get("/dashboard", { params: periodo });
+
+        if (consultaAtiva) {
+          setDashboard(data);
+        }
+      } catch (erro) {
+        if (consultaAtiva) {
+          console.error("Erro ao carregar o dashboard:", erro);
+        }
+      }
     })();
+
+    return () => {
+      consultaAtiva = false;
+    };
   }, [dataInicio, dataFim, refresh]);
+
+  const quantidadeInsights = dashboard?.insights?.length ?? 0;
+
+  useEffect(() => {
+    setNumberNotif(quantidadeInsights);
+  }, [quantidadeInsights, setNumberNotif]);
 
   // -------------------------------------------
   const [periodType, setPeriodType] = useState<PeriodType>("mes");
   const [currentDate, setCurrentDate] = useState(new Date());
   const { contas } = useDados()
-
-  setNumberNotif(dashboard?.insights?.length)
 
   const handlePrevious = () => {
     const start = parseLocalDate(dataInicio);
@@ -78,8 +96,8 @@ export function Dashboard() {
         break;
 
       case "semana":
-        _setDataInicio(toLocalDateTimeString(startOfWeek(subPeriod(start))));
-        _setDataFim(toLocalDateTimeString(endOfWeek(subPeriod(end))));
+        _setDataInicio(toLocalDateTimeString(startOfWeek(subPeriod(start), { weekStartsOn: 1 })));
+        _setDataFim(toLocalDateTimeString(endOfWeek(subPeriod(end), { weekStartsOn: 1 })));
         setCurrentDate(subPeriod(currentDate));
         break;
 
@@ -115,8 +133,8 @@ export function Dashboard() {
         break;
 
       case "semana":
-        _setDataInicio(toLocalDateTimeString(startOfWeek(addPeriod(start))));
-        _setDataFim(toLocalDateTimeString(endOfWeek(addPeriod(end))));
+        _setDataInicio(toLocalDateTimeString(startOfWeek(addPeriod(start), { weekStartsOn: 1 })));
+        _setDataFim(toLocalDateTimeString(endOfWeek(addPeriod(end), { weekStartsOn: 1 })));
         setCurrentDate(addPeriod(currentDate));
         break;
 
@@ -188,21 +206,25 @@ export function Dashboard() {
                   <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("ano")
+                      setCurrentDate(new Date())
                       _setDataInicio(toLocalDateTimeString(startOfYear(new Date())))
                       _setDataFim(toLocalDateTimeString(endOfYear(new Date())))
                     }}>12m</button>
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("mes")
+                      setCurrentDate(new Date())
                       _setDataInicio(toLocalDateTimeString(startOfMonth(new Date())))
                       _setDataFim(toLocalDateTimeString(endOfMonth(new Date())))
                     }}>30d</button>
                     <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
                       setPeriodType("semana")
-                      _setDataInicio(toLocalDateTimeString(startOfWeek(new Date())))
-                      _setDataFim(toLocalDateTimeString(endOfWeek(new Date())))
+                      setCurrentDate(new Date())
+                      _setDataInicio(toLocalDateTimeString(startOfWeek(new Date(), { weekStartsOn: 1 })))
+                      _setDataFim(toLocalDateTimeString(endOfWeek(new Date(), { weekStartsOn: 1 })))
                     }}>7d</button>
                     <button className="w-full flex items-center justify-center px-2" onClick={() => {
                       setPeriodType("dia")
+                      setCurrentDate(new Date())
                       _setDataInicio(toLocalDateTimeString(startOfDay(new Date())))
                       _setDataFim(toLocalDateTimeString(endOfDay(new Date())))
                     }}>24h</button>

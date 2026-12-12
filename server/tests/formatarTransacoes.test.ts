@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 import { getTransacoesPeriodo, ITransacaoFormatada } from "../src/utils/formatar_transacaoes";
 import {
   agruparPorCategoria,
+  agruparTransacoesPorDia,
   calcularValorTransacoes,
 } from "../src/controllers/DasboardController";
 
@@ -70,6 +71,7 @@ test("busca e formata transações do usuário dentro do intervalo informado", a
     descricao: "Compra de mercado",
     tipo: "despesa",
     valor: 125.5,
+    valorDecimal: "125.5",
     pago: true,
     categoriaId: "categoria-1",
     categoria: "Alimentação",
@@ -562,5 +564,71 @@ test("totais financeiros excluem transferências e marcadores de recorrência in
     valorDespesasFuturas: 10,
     balanco: 60,
     projecao: 70,
+  });
+});
+
+test("agrupa por categoria somente receitas recebidas e despesas realizadas no timezone informado", () => {
+  const referencia = new Date("2025-01-10T15:00:00.000Z");
+  const transacoes = [
+    { id: "receita-realizada", tipo: "receita", valor: 200, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "receitas", categoria: "Salário" },
+    { id: "despesa-realizada", tipo: "despesa", valor: 80, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "despesa-pendente", tipo: "despesa", valor: 30, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), pagarAte: new Date("2025-01-10T23:59:59.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "despesa-atrasada", tipo: "despesa", valor: 25, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-05T12:00:00.000Z"), pagarAte: new Date("2025-01-08T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "despesa-futura", tipo: "despesa", valor: 40, pago: false, origem: "agendamento", dataLancamento: new Date("2025-01-12T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "receita-nao-realizada", tipo: "receita", valor: 50, pago: false, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "receitas", categoria: "Salário" },
+    { id: "projecao", tipo: "despesa", valor: 60, pago: false, origem: "projecao", dataLancamento: new Date("2025-01-15T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "transferencia", tipo: "transferencia", valor: 500, pago: true, origem: "transacao", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+    { id: "inativa", tipo: "despesa", valor: 90, pago: false, ativa: false, origem: "agendamento", dataLancamento: new Date("2025-01-09T12:00:00.000Z"), categoriaId: "despesas", categoria: "Mercado" },
+  ] as unknown as ITransacaoFormatada[];
+
+  const resultado = agruparPorCategoria(
+    transacoes,
+    [],
+    referencia,
+    "America/Sao_Paulo",
+  );
+
+  assert.deepEqual(
+    resultado.map(({ id, valor, tipo }) => ({ id, valor, tipo })),
+    [
+      { id: "receitas", valor: 200, tipo: "receita" },
+      { id: "despesas", valor: 80, tipo: "despesa" },
+    ],
+  );
+});
+
+test("mantém dias de anos diferentes separados na evolução diária", () => {
+  const transacoes = [
+    {
+      id: "despesa-2025",
+      tipo: "despesa",
+      valor: 100,
+      pago: true,
+      dataLancamento: new Date("2025-01-15T15:00:00.000Z"),
+      pagarAte: null,
+      origem: "transacao",
+    },
+    {
+      id: "despesa-2026",
+      tipo: "despesa",
+      valor: 200,
+      pago: true,
+      dataLancamento: new Date("2026-01-15T15:00:00.000Z"),
+      pagarAte: null,
+      origem: "transacao",
+    },
+  ] as unknown as ITransacaoFormatada[];
+
+  const resultado = agruparTransacoesPorDia(
+    transacoes,
+    new Date("2026-01-20T12:00:00.000Z"),
+    "America/Sao_Paulo",
+  );
+
+  assert.deepEqual(resultado, {
+    labels: ["15/01/2025", "15/01/2026"],
+    receitas: [0, 0],
+    despesas: [100, 200],
+    saldoAcumulado: [-100, -200],
   });
 });

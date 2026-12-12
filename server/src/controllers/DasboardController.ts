@@ -12,9 +12,13 @@ import { getCurrentUser } from "../utils/getUser";
 import { getTransacoesFuturasPeriodo } from "../utils/transacaoes_futuras";
 import { resumirObrigacoes } from "../utils/obrigacoes";
 import { classificarEstadoFinanceiro } from "../utils/estadoFinanceiro";
+import type { EntradaFinanceira } from "../utils/estadoFinanceiro";
 
-function getStartOfLastSixMonths(timeZone: string): Date {
-  const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
+function getStartOfLastSixMonths(
+  timeZone: string,
+  referencia = new Date(),
+): Date {
+  const referenciaLocal = toZonedTime(referencia, timeZone);
   const inicioLocal = startOfMonth(subMonths(referenciaLocal, 11));
   return fromZonedTime(inicioLocal, timeZone);
 }
@@ -36,11 +40,19 @@ export default {
 
     try {
       const usuario = await getCurrentUser(req);
-      const {
-        dataInicio = startOfMonth(new Date()).toISOString(),
-        dataFim = startOfMonth(addMonths(new Date(), 1)).toISOString(),
-        timeZone = "UTC",
-      } = createIntervaloReqQuery.parse(req.query);
+      const parametros = createIntervaloReqQuery.parse(req.query);
+      const timeZone = parametros.timeZone ?? "UTC";
+      const referencia = new Date();
+      const referenciaLocal = toZonedTime(referencia, timeZone);
+      const dataInicio = parametros.dataInicio
+        ? new Date(parametros.dataInicio)
+        : fromZonedTime(startOfMonth(referenciaLocal), timeZone);
+      const dataFim = parametros.dataFim
+        ? new Date(parametros.dataFim)
+        : fromZonedTime(
+            startOfMonth(addMonths(referenciaLocal, 1)),
+            timeZone,
+          );
 
       if (!usuario) {
         return res.status(404).json("Usuário não encontrado");
@@ -48,8 +60,8 @@ export default {
 
       const transacoesFormatadas = await getTransacoesPeriodo(
         usuario.id,
-        new Date(dataInicio),
-        new Date(dataFim),
+        dataInicio,
+        dataFim,
       );
 
       const contas = await prisma.conta.findMany({
@@ -101,10 +113,14 @@ export default {
         },
       });
 
-      const balancoPeriodo = calcularValorTransacoes(transacoesFormatadas, new Date(), timeZone);
+      const balancoPeriodo = calcularValorTransacoes(
+        transacoesFormatadas,
+        referencia,
+        timeZone,
+      );
       const obrigacoesPeriodo = resumirObrigacoes(
         transacoesFormatadas,
-        new Date(),
+        referencia,
         timeZone,
       );
 
@@ -112,11 +128,14 @@ export default {
         transacoesFormatadas,
         usuario.id,
         timeZone,
+        referencia,
       );
 
       const dadosCategorias = agruparPorCategoria(
         transacoesFormatadas,
         categorias,
+        referencia,
+        timeZone,
       );
 
       const patrimonio = calcularBalanco(contas);
@@ -163,7 +182,13 @@ export default {
         });
       });
 
-      const isf = await calcularISF(usuario.id, avanco.meses, patrimonio, timeZone);
+      const isf = await calcularISF(
+        usuario.id,
+        avanco.meses,
+        patrimonio,
+        timeZone,
+        referencia,
+      );
 
       return res.status(200).json({
         isf,
@@ -186,29 +211,30 @@ export default {
 export function agruparPorCategoria(
   transacoes: ITransacaoFormatada[],
   categorias: Categoria[],
+  referencia = new Date(),
+  timeZone = "UTC",
 ) {
   const categoriasMap = new Map();
 
   transacoes.forEach((transacao) => {
     const { categoriaId, categoria, valor, tipo } = transacao;
 
-    const classificacao = classificarEstadoFinanceiro(transacao);
-    if (
-      classificacao.estado === "transferencia" ||
-      classificacao.estado === "inativa"
-    ) return;
+    const classificacao = classificarEstadoFinanceiro(
+      transacao,
+      referencia,
+      timeZone,
+    );
+    if (classificacao.estado !== "realizada") return;
 
     if (!categoriasMap.has(categoriaId)) {
-      // Primeira ocorrência desta categoria
       categoriasMap.set(categoriaId, {
         id: categoriaId,
         nome: categoria,
-        valor: valor,
+        valor,
         cor: categorias.find((item) => item.id === categoriaId)?.cor,
-        tipo: tipo,
+        tipo,
       });
     } else {
-      // Já existe, soma o valor
       const categoriaExistente = categoriasMap.get(categoriaId)!;
       categoriaExistente.valor += valor;
     }
@@ -272,12 +298,72 @@ export function calcularValorTransacoes(
   };
 }
 
+export function agruparTransacoesPorDia(
+  transacoes: ITransacaoFormatada[],
+  referencia = new Date(),
+  timeZone = "UTC",
+) {
+  const agrupadas = new Map<
+    string,
+    { label: string; receitas: number; despesas: number }
+  >();
+
+  [...transacoes]
+    .sort(
+      (a, b) =>
+        new Date(a.dataLancamento).getTime() -
+        new Date(b.dataLancamento).getTime(),
+    )
+    .forEach((transacao) => {
+      const estado = classificarEstadoFinanceiro(
+        transacao,
+        referencia,
+        timeZone,
+      ).estado;
+      if (estado !== "realizada") return;
+
+      const chave = formatarDataCustom(
+        transacao.dataLancamento,
+        "YYYY-MM-DD",
+        timeZone,
+      );
+
+      if (!agrupadas.has(chave)) {
+        agrupadas.set(chave, {
+          label: formatarDataCustom(
+            transacao.dataLancamento,
+            "DD/MM/YYYY",
+            timeZone,
+          ),
+          receitas: 0,
+          despesas: 0,
+        });
+      }
+
+      const dia = agrupadas.get(chave)!;
+      if (transacao.tipo === "receita") {
+        dia.receitas += Number(transacao.valor);
+      } else if (transacao.tipo === "despesa") {
+        dia.despesas += Number(transacao.valor);
+      }
+    });
+
+  const dados = Array.from(agrupadas.values());
+  return {
+    labels: dados.map(({ label }) => label),
+    receitas: dados.map(({ receitas }) => receitas),
+    despesas: dados.map(({ despesas }) => despesas),
+    saldoAcumulado: dados.map(({ receitas, despesas }) => receitas - despesas),
+  };
+}
+
 export const processTransactions = async (
   transacoesMes: ITransacaoFormatada[],
   usuarioID: string,
   timeZone = "UTC",
+  referencia = new Date(),
 ) => {
-  const referenciaLocal = toZonedTime(new Date("2025-12-20"), timeZone);
+  const referenciaLocal = toZonedTime(referencia, timeZone);
   const fimHistorico = fromZonedTime(
     startOfMonth(addMonths(referenciaLocal, 1)),
     timeZone,
@@ -285,7 +371,7 @@ export const processTransactions = async (
 
   const transacoes = await getTransacoesPeriodo(
     usuarioID,
-    getStartOfLastSixMonths(timeZone),
+    getStartOfLastSixMonths(timeZone, referencia),
     fimHistorico,
   );
 
@@ -295,20 +381,11 @@ export const processTransactions = async (
       new Date(b.dataLancamento).getTime(),
   );
 
-  const sortedTransactionsDias = transacoesMes?.sort(
-    (a, b) =>
-      new Date(a.dataLancamento).getTime() -
-      new Date(b.dataLancamento).getTime(),
-  );
-
   const monthlyData = new Map<string, { receitas: number; despesas: number }>();
 
-  const monthlyDataDias = new Map<
-    string,
-    { receitas: number; despesas: number }
-  >();
 
-  const referenciaClassificacao = new Date();
+
+  const referenciaClassificacao = referencia;
 
   sortedTransactions.forEach((transaction) => {
     const estado = classificarEstadoFinanceiro(
@@ -331,30 +408,11 @@ export const processTransactions = async (
     }
   });
 
-  sortedTransactionsDias?.forEach((transaction) => {
-    const estado = classificarEstadoFinanceiro(
-      transaction,
-      referenciaClassificacao,
-      timeZone,
-    ).estado;
-    if (estado !== "realizada") return;
-
-    const month = formatarDataCustom(transaction.dataLancamento, "DD MES", timeZone);
-
-    if (!monthlyDataDias.has(month)) {
-      monthlyDataDias.set(month, { receitas: 0, despesas: 0 });
-    }
-
-    if (transaction.tipo === "receita") {
-      monthlyDataDias.get(month)!.receitas += parseFloat(
-        String(transaction.valor),
-      );
-    } else if (transaction.tipo === "despesa") {
-      monthlyDataDias.get(month)!.despesas += parseFloat(
-        String(transaction.valor),
-      );
-    }
-  });
+  const dadosDias = agruparTransacoesPorDia(
+    transacoesMes,
+    referenciaClassificacao,
+    timeZone,
+  );
 
   const labels = Array.from(monthlyData.keys());
   const receitas = Array.from(monthlyData.values()).map(
@@ -370,18 +428,7 @@ export const processTransactions = async (
 
   console.log(labels);
 
-  // ------------------
-  const labelsDias = Array.from(monthlyDataDias.keys());
-  const receitasDias = Array.from(monthlyDataDias.values()).map(
-    (data) => data.receitas,
-  );
-  const despesasDias = Array.from(monthlyDataDias.values()).map(
-    (data) => data.despesas,
-  );
 
-  const saldoAcumuladoDias = Array.from(monthlyDataDias.values()).map(
-    (data) => data.receitas - data.despesas,
-  );
   return {
     meses: {
       labels,
@@ -389,19 +436,15 @@ export const processTransactions = async (
       despesas,
       saldoAcumulado,
     },
-    dias: {
-      labels: labelsDias,
-      receitas: receitasDias,
-      despesas: despesasDias,
-      saldoAcumulado: saldoAcumuladoDias,
-    },
+    dias: dadosDias,
   };
 };
 
 const despesasFuturas6Meses = async (
-  transacoesMes: ITransacaoFormatada[],
+  transacoesMes: (EntradaFinanceira & { valor: number })[],
   usuarioID: string,
   timeZone = "UTC",
+  referencia = new Date(),
 ) => {
   const sortedTransactions = transacoesMes?.sort(
     (a, b) =>
@@ -424,7 +467,7 @@ const despesasFuturas6Meses = async (
 
     const estado = classificarEstadoFinanceiro(
       transaction,
-      new Date(),
+      referencia,
       timeZone,
     ).estado;
     if (
@@ -539,8 +582,9 @@ export async function calcularISF(
   },
   saldo: number,
   timeZone = "UTC",
+  referencia = new Date(),
 ) {
-  const agoraLocal = toZonedTime(new Date(), timeZone);
+  const agoraLocal = toZonedTime(referencia, timeZone);
   const inicioMes = fromZonedTime(startOfMonth(agoraLocal), timeZone);
   const inicioProximoMes = fromZonedTime(
     startOfMonth(addMonths(agoraLocal, 1)),
@@ -553,7 +597,7 @@ export async function calcularISF(
     inicioProximoMes,
   );
 
-  const balanco = calcularValorTransacoes(transacoes, new Date(), timeZone);
+  const balanco = calcularValorTransacoes(transacoes, referencia, timeZone);
 
   function calcularIMR(valor: {
     valorReceitas: number;
@@ -628,7 +672,7 @@ export async function calcularISF(
   }
 
   async function calcularIPF() {
-    const agoraLocal = toZonedTime(new Date(), timeZone);
+    const agoraLocal = toZonedTime(referencia, timeZone);
     const inicioPeriodo = fromZonedTime(endOfMonth(agoraLocal), timeZone);
     const fimPeriodo = fromZonedTime(
       startOfMonth(addMonths(agoraLocal, 7)),
@@ -642,7 +686,12 @@ export async function calcularISF(
       timeZone,
     );
 
-    const avanco = await despesasFuturas6Meses(transacoes, usuarioId, timeZone);
+    const avanco = await despesasFuturas6Meses(
+      transacoes,
+      usuarioId,
+      timeZone,
+      referencia,
+    );
 
     const totalReceitasAgendadas = avanco.meses.receitas.reduce(
       (acumulador, numero) => acumulador + numero,

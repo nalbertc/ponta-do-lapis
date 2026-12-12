@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database.conection import SessionLocal
-from app.routes import previsao, testes
+from app.routes import relatorio, testes
 
 app = FastAPI(
     title="API Financeira Python",
@@ -22,9 +22,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 # Dependência do banco
-
-
 def get_db():
     db = SessionLocal()
     try:
@@ -33,9 +32,11 @@ def get_db():
         db.close()
 
 
-# Suas rotas
-app.include_router(previsao.router)
+# Rotas ativas
+# As rotas antigas de previsão foram desacopladas da aplicação.
+# O módulo de regressão permanece no projeto para uso explícito futuro.
 app.include_router(testes.router)
+app.include_router(relatorio.router)
 
 
 @app.get("/")
