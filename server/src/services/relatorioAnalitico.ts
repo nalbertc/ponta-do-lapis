@@ -88,6 +88,11 @@ const respostaSchema = z.object({
       percentual: valorMonetarioSchema,
     })),
   }),
+  indicadores: z.object({
+    taxaPoupancaPercentual: valorMonetarioSchema.nullable(),
+    comprometimentoRendaPercentual: valorMonetarioSchema.nullable(),
+    concentracaoTop3CategoriasPercentual: valorMonetarioSchema.nullable(),
+  }),
   comparacaoPeriodos: comparacaoPeriodosSchema,
   evolucao: z.object({
     periodo: intervaloSchema.extend({ timeZone: z.string().min(1) }),
