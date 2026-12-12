@@ -1,6 +1,5 @@
 """Evolução temporal das despesas realizadas por categoria."""
 
-from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -49,6 +48,7 @@ def calcular_evolucao_categorias(payload: PayloadRelatorioAnaliticoSchema) -> di
                 "categoria": nome,
                 "total": Decimal("0"),
                 "quantidade": 0,
+                "chave": chave,
             }
         categorias[chave]["total"] += Decimal(transacao.valor)
         categorias[chave]["quantidade"] += 1
@@ -66,6 +66,7 @@ def calcular_evolucao_categorias(payload: PayloadRelatorioAnaliticoSchema) -> di
             "categoria": item["categoria"],
             "total": item["total"],
             "quantidade": item["quantidade"],
+            "chavesAgrupadas": {item["chave"]},
         }
         for item in selecionadas
     ]
@@ -75,22 +76,7 @@ def calcular_evolucao_categorias(payload: PayloadRelatorioAnaliticoSchema) -> di
             "categoria": "Outras",
             "total": sum((item["total"] for item in excedentes), Decimal("0")),
             "quantidade": sum(item["quantidade"] for item in excedentes),
-            "chavesAgrupadas": {
-                _chave_categoria(transacao)
-                for transacao in payload.transacoes
-                if transacao.tipo == "despesa"
-                and transacao.estado == "realizada"
-                and _chave_categoria(transacao) in {
-                    _chave_categoria_original
-                    for _chave_categoria_original in categorias
-                }
-                and _chave_categoria(transacao) in {
-                    (("id", item["categoriaId"]) if item["categoriaId"] else
-                     ("nome", item["categoria"].casefold()) if item["categoria"] != "Sem categoria"
-                     else ("sem_categoria", ""))
-                    for item in excedentes
-                }
-            },
+            "chavesAgrupadas": {item["chave"] for item in excedentes},
         })
 
     series = []
@@ -101,15 +87,7 @@ def calcular_evolucao_categorias(payload: PayloadRelatorioAnaliticoSchema) -> di
              "parcial": grupo["parcial"]}
             for grupo in agrupamentos_base
         ]
-        if definicao["categoria"] == "Outras":
-            chaves = definicao["chavesAgrupadas"]
-        else:
-            chaves = {
-                (("id", definicao["categoriaId"]) if definicao["categoriaId"]
-                 else ("nome", definicao["categoria"].casefold())
-                 if definicao["categoria"] != "Sem categoria"
-                 else ("sem_categoria", ""))
-            }
+        chaves = definicao["chavesAgrupadas"]
 
         for transacao in payload.transacoes:
             if (transacao.tipo != "despesa" or transacao.estado != "realizada"
