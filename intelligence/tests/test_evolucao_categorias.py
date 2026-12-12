@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.evolucao_categorias import calcular_evolucao_categorias
@@ -81,6 +82,25 @@ class TestEvolucaoCategorias(unittest.TestCase):
         self.assertEqual(resultado["categorias"][0]["categoria"], "Sem categoria")
         self.assertEqual(resultado["categorias"][0]["total"], "25.00")
 
+    def test_usa_granularidade_diaria_e_mensal(self):
+        diario = calcular_evolucao_categorias(payload_com(
+            [transacao("1", "12.00", "a", "Alimentação")],
+            granularidade="diaria",
+        ))
+        mensal = calcular_evolucao_categorias(payload_com(
+            [transacao("1", "12.00", "a", "Alimentação")],
+            granularidade="mensal",
+        ))
+        self.assertEqual(diario["granularidade"], "diaria")
+        self.assertEqual(mensal["granularidade"], "mensal")
+        self.assertEqual(
+            diario["categorias"][0]["agrupamentos"][0]["valor"], "0.00"
+        )
+        self.assertEqual(
+            sum(Decimal(g["valor"]) for g in mensal["categorias"][0]["agrupamentos"]),
+            Decimal("12.00"),
+        )
+
     def test_acompanhamento_corta_na_data_de_referencia(self):
         resultado = calcular_evolucao_categorias(payload_com(
             [transacao("1", "10.00", "a", "Alimentação",
@@ -92,5 +112,4 @@ class TestEvolucaoCategorias(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    from decimal import Decimal
     unittest.main()
