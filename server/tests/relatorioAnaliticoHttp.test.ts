@@ -70,6 +70,11 @@ const respostaValida = {
     quantidadeCategorias: 0,
     categorias: [],
   },
+  indicadores: {
+    taxaPoupancaPercentual: null,
+    comprometimentoRendaPercentual: null,
+    concentracaoTop3CategoriasPercentual: null,
+  },
   comparacaoPeriodos: {
     disponivel: true,
     motivo: null,
