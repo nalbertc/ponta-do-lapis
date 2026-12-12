@@ -79,6 +79,10 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         mes_atual = next(item for item in dados["evolucao"]["agrupamentos"] if item["quantidadeDespesas"] == 1)
         self.assertEqual(mes_atual["despesas"], "125.50")
         self.assertEqual(mes_atual["saldo"], "-125.50")
+        categoria = dados["evolucaoCategorias"]["categorias"][0]
+        self.assertEqual(categoria["categoria"], "Alimentação")
+        self.assertEqual(categoria["total"], "125.50")
+        self.assertEqual(sum(item["quantidade"] for item in categoria["agrupamentos"]), 1)
         self.assertEqual(
             dados["categorias"]["categorias"][0],
             {
@@ -179,6 +183,8 @@ class TestEndpointRelatorioAnalitico(unittest.TestCase):
         self.assertEqual(resultado["categorias"]["totalDespesasRealizadas"], "0.00")
         self.assertEqual(resultado["categorias"]["quantidadeCategorias"], 0)
         self.assertEqual(resultado["categorias"]["categorias"], [])
+        self.assertEqual(resultado["evolucaoCategorias"]["categorias"], [])
+        self.assertEqual(resultado["evolucaoCategorias"]["granularidade"], "semanal")
         self.assertIsNone(resultado["indicadores"]["taxaPoupancaPercentual"])
         self.assertIsNone(resultado["indicadores"]["comprometimentoRendaPercentual"])
         self.assertIsNone(resultado["indicadores"]["concentracaoTop3CategoriasPercentual"])
