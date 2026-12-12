@@ -92,6 +92,9 @@ const respostaSchema = z.object({
     taxaPoupancaPercentual: valorMonetarioSchema.nullable(),
     comprometimentoRendaPercentual: valorMonetarioSchema.nullable(),
     concentracaoTop3CategoriasPercentual: valorMonetarioSchema.nullable(),
+    mediaMensalDespesas: valorMonetarioSchema.nullable(),
+    volatilidadeMensalDespesasPercentual: valorMonetarioSchema.nullable(),
+    quantidadeMesesCompletos: quantidadeSchema,
   }),
   comparacaoPeriodos: comparacaoPeriodosSchema,
   evolucao: z.object({
