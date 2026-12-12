@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.comparacao_trimestres import calcular_comparacao_trimestres
@@ -75,10 +76,16 @@ class TestComparacaoTrimestres(unittest.TestCase):
         self.assertTrue(resultado["parcial"])
         self.assertEqual(resultado["trimestre1"]["receitas"], "100.00")
         self.assertEqual(resultado["trimestre2"]["receitas"], "150.00")
-        self.assertEqual(
-            resultado["periodos"]["trimestre1"]["fimExclusivo"],
-            resultado["periodos"]["trimestre2"]["fimExclusivo"],
+        periodos = resultado["periodos"]
+        duracao_q1 = (
+            datetime.fromisoformat(periodos["trimestre1"]["fimExclusivo"])
+            - datetime.fromisoformat(periodos["trimestre1"]["inicio"])
         )
+        duracao_q2 = (
+            datetime.fromisoformat(periodos["trimestre2"]["fimExclusivo"])
+            - datetime.fromisoformat(periodos["trimestre2"]["inicio"])
+        )
+        self.assertEqual(duracao_q1, duracao_q2)
         self.assertEqual(resultado["variacaoPercentual"]["receitas"], "50.00")
 
     def test_exclui_nao_realizadas_e_transferencias(self):
