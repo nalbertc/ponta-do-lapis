@@ -101,6 +101,9 @@ interface ResultadoRelatorioAnalitico {
     taxaPoupancaPercentual: string | null;
     comprometimentoRendaPercentual: string | null;
     concentracaoTop3CategoriasPercentual: string | null;
+    mediaMensalDespesas: string | null;
+    volatilidadeMensalDespesasPercentual: string | null;
+    quantidadeMesesCompletos: number;
   };
   categorias: {
     totalDespesasRealizadas: string;
@@ -462,7 +465,28 @@ export function Relatorio() {
                           </div>
                         </div>
                       ))}
+                      <div className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">Média mensal de despesas</Text>
+                        <div className="font-bold text-lg">
+                          {analise.indicadores.mediaMensalDespesas === null
+                            ? "Indisponível (nenhum mês completo)"
+                            : formatarMoeda(analise.indicadores.mediaMensalDespesas)}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">Volatilidade mensal das despesas</Text>
+                        <div className="font-bold text-lg">
+                          {analise.indicadores.volatilidadeMensalDespesasPercentual === null
+                            ? analise.indicadores.quantidadeMesesCompletos < 3
+                              ? "Indisponível (exige 3 meses completos)"
+                              : "Indisponível (média mensal zero)"
+                            : `${Number(analise.indicadores.volatilidadeMensalDespesasPercentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                        </div>
+                      </div>
                     </div>
+                    <Text size="sm">
+                      Média e volatilidade consideram {analise.indicadores.quantidadeMesesCompletos} mês(es) calendário completo(s). Meses parciais nas extremidades são desconsiderados; a volatilidade usa o desvio-padrão populacional e exige ao menos três meses completos.
+                    </Text>
                   </div>
 
                   <div>
