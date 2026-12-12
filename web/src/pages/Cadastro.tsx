@@ -22,8 +22,6 @@ import { useAuth } from "../contexts/AuthContext";
 export function Cadastro() {
   const navigate = useNavigate()
 
-
-
   const { newUser } = useAuth()
 
   const [name, setName] = useState("");
@@ -31,38 +29,31 @@ export function Cadastro() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfitmPassword] = useState("");
 
-  const [step, setStep] = useState<1 | 2>(1);
-
-
-
   async function handleSubmitLogin(e: FormEvent) {
     e.preventDefault();
 
     // STEP 1: validação dos campos obrigatórios
-    if (step === 1) {
-      if (email === "" || password === "" || confirmPassword === "" || name === "") {
-        Swal.fire({
-          title: "Atenção!",
-          text: "Todos os campos devem ser preenchidos",
-          icon: "warning",
-        });
-        return;
-      }
 
-      if (password !== confirmPassword) {
-        Swal.fire({
-          title: "Atenção!",
-          text: "As senhas não coincidem",
-          icon: "warning",
-        });
-        return;
-      }
-
-      setStep(2);
+    if (email === "" || password === "" || confirmPassword === "" || name === "") {
+      Swal.fire({
+        title: "Atenção!",
+        text: "Todos os campos devem ser preenchidos",
+        icon: "warning",
+      });
       return;
     }
 
-    // STEP 2: cria usuário com onboarding (opcional)
+    if (password !== confirmPassword) {
+      Swal.fire({
+        title: "Atenção!",
+        text: "As senhas não coincidem",
+        icon: "warning",
+      });
+      return;
+    }
+
+
+
     try {
 
 
@@ -170,18 +161,11 @@ export function Cadastro() {
 
             </div> */}
               <div className="flex w-full gap-2">
-                {step === 2 && (
-                  <Button
-                    type="button"
-                    typeButton="secondary"
-                    onClick={() => setStep(1)}
-                  >
-                    Voltar
-                  </Button>
-                )}
+
+
 
                 <Button type="submit" typeButton="primary">
-                  {step === 1 ? "Continuar" : "Criar conta"}
+                  Criar conta
                 </Button>
               </div>
             </form>

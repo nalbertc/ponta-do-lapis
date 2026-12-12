@@ -1,4 +1,4 @@
-
+import { Prisma, TipoTransacao } from "@prisma/client";
 import { parse } from "csv-parse";
 import * as fs from "fs";
 import * as path from "path";
@@ -8,20 +8,11 @@ import { prisma } from "../src/database";
 // CONFIGURAÇÕES
 // ==========================================
 
-const ID_USUARIO_DESTINO = "13f396f9-d676-4654-bd4a-72e89334991f";
+const ID_USUARIO_DESTINO = "e5f2ce76-0d6d-4b2a-a8a0-fe13e72e23b0";
+const ID_USUARIO_ORIGEM = "36373f7f-a6ca-4c2a-8cef-7df93275d89a";
+const FUSO_HORARIO = "America/Sao_Paulo";
 
-const ARQUIVO_CSV = path.resolve(
-  __dirname,
-  "transacoes.csv",
-);
-
-const USUARIOS_ORIGEM = new Set([
-  "0d54a1ca-694e-48fc-8ffd-5886e4e96bd2",
-]);
-
-// ==========================================
-// INTERFACES
-// ==========================================
+const ARQUIVO_CSV = path.resolve(__dirname, "transacoes.csv");
 
 interface TransacaoCSV {
   id_usuario: string;
@@ -32,50 +23,66 @@ interface TransacaoCSV {
   data_pagamento: string;
   tipo: "despesa" | "receita" | "transferencia";
   pago: string;
-  categoria_nome: string;
   categoria_id: string;
-  subcategoria_nome: string;
-  subcategoria_id: string;
-  conta_id: string;
 }
 
 // ==========================================
 // FUNÇÕES AUXILIARES
 // ==========================================
 
-// Mantém dia, mês e horário, alterando somente o ano.
+function obterHoje(): string {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: FUSO_HORARIO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const valores = Object.fromEntries(partes.map((p) => [p.type, p.value]));
+
+  return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
+function dataCivil(data: Date): string {
+  return [
+    data.getUTCFullYear(),
+    String(data.getUTCMonth() + 1).padStart(2, "0"),
+    String(data.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+// Janeiro/2025 -> janeiro/2027.
+// Fevereiro a dezembro/2025 -> mesmo mês de 2026.
+
 function ajustarAno(dataString: string): Date | null {
   if (!dataString?.trim()) return null;
 
-  const match = dataString.match(
-    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?)?$/
-  );
+  const match = dataString
+    .trim()
+    .match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
 
   if (!match) {
     throw new Error(`Data inválida: ${dataString}`);
   }
 
-  const [, , mes, dia, hora = "00", minuto = "00", segundo = "00", ms = "0"] = match;
+  const [, diaTexto, mesTexto, anoTexto] = match;
 
-  const mesNumero = Number(mes);
+  const dia = Number(diaTexto);
+  const mes = Number(mesTexto);
+  const anoOriginal = Number(anoTexto);
 
-  const novoAno = mesNumero <= 2 ? 2027 : 2026;
+  if (anoOriginal !== 2025 || mes < 1 || mes > 12) {
+    throw new Error(`Data de origem inesperada: ${dataString}`);
+  }
 
-  const data = new Date(
-    Number(novoAno),
-    mesNumero - 1,
-    Number(dia),
-    Number(hora),
-    Number(minuto),
-    Number(segundo),
-    Number(ms.padEnd(3, "0").slice(0, 3)),
-  );
+  const novoAno = mes === 1 ? 2027 : 2026;
 
-  // Evita aceitar datas inválidas, como 31/02.
+  const data = new Date(Date.UTC(novoAno, mes - 1, dia, 12, 0, 0));
+
   if (
-    data.getFullYear() !== novoAno ||
-    data.getMonth() !== mesNumero - 1 ||
-    data.getDate() !== Number(dia)
+    data.getUTCFullYear() !== novoAno ||
+    data.getUTCMonth() !== mes - 1 ||
+    data.getUTCDate() !== dia
   ) {
     throw new Error(`Data inválida: ${dataString}`);
   }
@@ -84,9 +91,45 @@ function ajustarAno(dataString: string): Date | null {
 }
 
 function converterBoolean(valor: string): boolean {
-  return ["t", "true", "1", "sim"].includes(
-    valor.trim().toLowerCase(),
-  );
+  const normalizado = valor.trim().toLowerCase();
+
+  if (["t", "true", "1", "sim"].includes(normalizado)) return true;
+  if (["f", "false", "0", "nao", "não"].includes(normalizado)) return false;
+
+  throw new Error(`Boolean inválido: ${valor}`);
+}
+
+function validarValor(valorOriginal: string): Prisma.Decimal {
+  let valor = valorOriginal.trim();
+
+  if (!valor) {
+    throw new Error("Valor financeiro vazio.");
+  }
+
+  const sufixo = "0.000.000.000.000.000.000.000.000.000";
+
+  if (!valor.endsWith(sufixo)) {
+    throw new Error(`Formato inesperado no valor: ${valorOriginal}`);
+  }
+
+  // Remove exatamente os 37 caracteres finais.
+  valor = valor.slice(0, -37);
+
+  // Remove os pontos de milhar e preserva os centavos.
+  valor = valor.replace(/\./g, "");
+
+  // Reconstrói o separador decimal antes dos dois últimos dígitos.
+  if (valor.length < 3) {
+    throw new Error(`Valor inválido após correção: ${valor}`);
+  }
+
+  valor = `${valor.slice(0, -2)}.${valor.slice(-2)}`;
+
+  if (!/^-?\d+\.\d{2}$/.test(valor)) {
+    throw new Error(`Valor inválido após correção: ${valor}`);
+  }
+
+  return new Prisma.Decimal(valor);
 }
 
 // ==========================================
@@ -96,17 +139,15 @@ function converterBoolean(valor: string): boolean {
 async function main() {
   console.log("Iniciando importação...\n");
 
-  // 1. Verificar usuário e buscar primeira conta
   const usuario = await prisma.usuario.findUnique({
-    where: {
-      id: ID_USUARIO_DESTINO,
-    },
+    where: { id: ID_USUARIO_DESTINO },
     include: {
       contas: {
-        orderBy: {
-          dataCriacao: "asc",
+        select: {
+          id: true,
+          nome: true,
+          ehCartao: true,
         },
-        take: 1,
       },
     },
   });
@@ -115,16 +156,18 @@ async function main() {
     throw new Error("Usuário de destino não encontrado.");
   }
 
-  if (!usuario.contas.length) {
-    throw new Error("Usuário não possui conta.");
+  if (usuario.contas.length !== 1) {
+    throw new Error(
+      `Esperada uma única conta. Encontradas: ${usuario.contas.length}`,
+    );
   }
 
-  const contaId = usuario.contas[0].id;
+  const conta = usuario.contas[0];
 
   console.log(`Usuário: ${usuario.nome}`);
-  console.log(`Conta: ${contaId}\n`);
+  console.log(`Conta: ${conta.nome} (${conta.id})`);
+  console.log(`Tipo: ${conta.ehCartao ? "Cartão" : "Conta comum"}`);
 
-  // 2. Ler CSV
   if (!fs.existsSync(ARQUIVO_CSV)) {
     throw new Error(`Arquivo não encontrado: ${ARQUIVO_CSV}`);
   }
@@ -138,29 +181,33 @@ async function main() {
     }),
   );
 
-  const transacoes: TransacaoCSV[] = [];
+  const transacoes: Array<{
+    id: string;
+    tipo: TipoTransacao;
+    valor: string;
+    descricao: string;
+    pago: boolean;
+    dataLancamento: Date;
+    dataPagamento: Date | null;
+    categoriaId: string;
+  }> = [];
 
-  // Evita IDs repetidos dentro do próprio CSV.
   const idsProcessados = new Set<string>();
 
   let duplicadasCSV = 0;
   let usuariosIgnorados = 0;
   let datasFuturas = 0;
 
-  // Data limite: final do dia atual.
-  const hoje = new Date();
-  hoje.setHours(23, 59, 59, 999);
+  const hoje = obterHoje();
 
   for await (const linha of parser) {
     const l = linha as TransacaoCSV;
 
-    // 3. Filtrar usuários de origem
-    if (!USUARIOS_ORIGEM.has(l.id_usuario)) {
+    if (l.id_usuario !== ID_USUARIO_ORIGEM) {
       usuariosIgnorados++;
       continue;
     }
 
-    // 4. Evitar IDs duplicados no CSV
     if (idsProcessados.has(l.transacao_id)) {
       duplicadasCSV++;
       continue;
@@ -168,144 +215,182 @@ async function main() {
 
     idsProcessados.add(l.transacao_id);
 
-    // 5. Ajustar datas
+    if (!l.transacao_id || !l.categoria_id) {
+      throw new Error("Transação sem ID ou categoria.");
+    }
+
     const dataLancamento = ajustarAno(l.data_lancamento);
 
-    if (!dataLancamento) continue;
+    if (!dataLancamento) {
+      throw new Error(`Data de lançamento ausente: ${l.transacao_id}`);
+    }
 
-    // 6. Inserir somente transações até hoje
-    if (dataLancamento > hoje) {
+    if (dataCivil(dataLancamento) > hoje) {
       datasFuturas++;
       continue;
     }
 
-    const dataPagamento = ajustarAno(l.data_pagamento);
+    if (l.tipo === "transferencia") {
+      throw new Error(
+        `Transferência não suportada para uma única conta: ${l.transacao_id}`,
+      );
+    }
+
+    if (l.tipo !== TipoTransacao.receita && l.tipo !== TipoTransacao.despesa) {
+      throw new Error(`Tipo inválido: ${l.tipo}`);
+    }
+
+    const pagoInformado = converterBoolean(l.pago);
+
+    // O controller não marca transações de cartão como pagas
+    // no momento do cadastro.
+    const pago = conta.ehCartao ? false : pagoInformado;
+
+    const dataPagamentoCSV = ajustarAno(l.data_pagamento);
 
     transacoes.push({
-      ...l,
-      data_lancamento: dataLancamento.toISOString(),
-      data_pagamento: dataPagamento?.toISOString() ?? "",
+      id: l.transacao_id,
+      tipo: l.tipo,
+      valor: String(validarValor(l.valor)),
+      descricao: l.descricao,
+      pago,
+      dataLancamento,
+      dataPagamento: pago ? (dataPagamentoCSV ?? dataLancamento) : null,
+      categoriaId: l.categoria_id,
     });
   }
 
-  console.log("CSV processado:");
-  console.log(`Transações elegíveis: ${transacoes.length}`);
+  console.log("\nCSV processado:");
+  console.log(`Elegíveis: ${transacoes.length}`);
   console.log(`Duplicadas no CSV: ${duplicadasCSV}`);
   console.log(`Datas futuras: ${datasFuturas}`);
-  console.log(`Usuários ignorados: ${usuariosIgnorados}`);
+  console.log(`Outros usuários ignorados: ${usuariosIgnorados}`);
 
-  // 7. Consultar IDs que já existem no banco
-  const ids = transacoes.map((t) => t.transacao_id);
-
-  const existentes = ids.length
-    ? await prisma.transacao.findMany({
-        where: {
-          id: {
-            in: ids,
-          },
-        },
-        select: {
-          id: true,
-        },
-      })
-    : [];
-
-  const idsExistentes = new Set(
-    existentes.map((t) => t.id),
-  );
-
-  const novasTransacoes = transacoes.filter(
-    (t) => !idsExistentes.has(t.transacao_id),
-  );
-
-  console.log(`\nJá existentes no banco: ${existentes.length}`);
-  console.log(`Novas transações: ${novasTransacoes.length}`);
-
-  if (!novasTransacoes.length) {
-    console.log("\nNenhuma transação nova para inserir.");
+  if (!transacoes.length) {
+    console.log("Nenhuma transação elegível.");
     return;
   }
 
-  // 8. Validar categorias globais
-  const categoriaIds = [
-    ...new Set(
-      novasTransacoes
-        .map((t) => t.categoria_id)
-        .filter(Boolean),
-    ),
-  ];
+  // Validação das categorias globais ou pertencentes ao destino.
+  const categoriaIds = [...new Set(transacoes.map((t) => t.categoriaId))];
 
   const categorias = await prisma.categoria.findMany({
     where: {
-      id: {
-        in: categoriaIds,
-      },
-      usuarioId: null,
+      id: { in: categoriaIds },
+      OR: [{ usuarioId: null }, { usuarioId: ID_USUARIO_DESTINO }],
     },
     select: {
       id: true,
+      tipo: true,
     },
   });
 
-  const categoriasValidas = new Set(
-    categorias.map((c) => c.id),
+  const categoriasPorId = new Map(
+    categorias.map((categoria) => [categoria.id, categoria.tipo]),
   );
 
-  const categoriasInvalidas = categoriaIds.filter(
-    (id) => !categoriasValidas.has(id),
-  );
-
-  if (categoriasInvalidas.length) {
-    throw new Error(
-      `Categorias globais não encontradas: ${categoriasInvalidas.join(", ")}`,
-    );
+  for (const t of transacoes) {
+    if (categoriasPorId.get(t.categoriaId) !== t.tipo) {
+      throw new Error(
+        `Categoria inexistente ou incompatível: ${t.categoriaId}, transação ${t.id}`,
+      );
+    }
   }
 
-  // 9. Montar dados preservando os IDs originais
-  const dados = novasTransacoes.map((t) => ({
-    id: t.transacao_id,
+  // Inserção e atualização de saldo na mesma transação.
+  const resultado = await prisma.$transaction(
+    async (tx) => {
+      let inseridas = 0;
+      let existentes = 0;
+      let receitasAplicadas = 0;
+      let despesasAplicadas = 0;
+      let limitesAplicados = 0;
 
-    tipo: t.tipo,
-    valor: t.valor,
-    descricao: t.descricao,
-    pago: converterBoolean(t.pago),
+      for (const t of transacoes) {
+        const existente = await tx.transacao.findUnique({
+          where: { id: t.id },
+          select: { id: true },
+        });
 
-    dataLancamento: new Date(t.data_lancamento),
+        if (existente) {
+          existentes++;
+          continue;
+        }
 
-    dataPagamento: t.data_pagamento
-      ? new Date(t.data_pagamento)
-      : null,
+        await tx.transacao.create({
+          data: {
+            id: t.id,
+            tipo: t.tipo,
+            valor: t.valor,
+            descricao: t.descricao,
+            pago: t.pago,
+            dataLancamento: t.dataLancamento,
+            dataPagamento: t.dataPagamento,
+            usuarioId: ID_USUARIO_DESTINO,
+            contaId: conta.id,
+            categoriaId: t.categoriaId,
+            subCategoriaId: null,
+          },
+        });
 
-    usuarioId: ID_USUARIO_DESTINO,
-    contaId,
+        inseridas++;
 
-    categoriaId: t.categoria_id || null,
+        let operacao: "increment" | "decrement" | null = null;
 
-    // O CSV não possui subcategorias preenchidas.
-    subCategoriaId: null,
-  }));
+        if (conta.ehCartao && t.tipo === TipoTransacao.despesa) {
+          operacao = "decrement";
+          limitesAplicados++;
+        } else if (!conta.ehCartao && t.pago) {
+          if (t.tipo === TipoTransacao.receita) {
+            operacao = "increment";
+            receitasAplicadas++;
+          } else if (t.tipo === TipoTransacao.despesa) {
+            operacao = "decrement";
+            despesasAplicadas++;
+          }
+        }
 
-  // 10. Inserir em uma transação atômica
-  const resultado = await prisma.$transaction(async (tx) => {
-    return tx.transacao.createMany({
-      data: dados,
-      skipDuplicates: true,
-    });
-  });
+        if (operacao) {
+          const atualizacao = await tx.conta.updateMany({
+            where: {
+              id: conta.id,
+              usuarioId: ID_USUARIO_DESTINO,
+            },
+            data: {
+              valor:
+                operacao === "increment"
+                  ? { increment: t.valor }
+                  : { decrement: t.valor },
+            },
+          });
+
+          if (atualizacao.count !== 1) {
+            throw new Error(`Falha ao atualizar saldo: ${t.id}`);
+          }
+        }
+      }
+
+      return {
+        inseridas,
+        existentes,
+        receitasAplicadas,
+        despesasAplicadas,
+        limitesAplicados,
+      };
+    },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    },
+  );
 
   console.log("\n========== RESULTADO ==========");
-  console.log(`Encontradas no CSV: ${transacoes.length}`);
-  console.log(`Já existentes: ${existentes.length}`);
-  console.log(`Inseridas: ${resultado.count}`);
-  console.log(
-    `Ignoradas: ${transacoes.length - resultado.count}`,
-  );
-  console.log("Importação concluída!");
+  console.log(`Inseridas: ${resultado.inseridas}`);
+  console.log(`Já existentes: ${resultado.existentes}`);
+  console.log(`Receitas aplicadas: ${resultado.receitasAplicadas}`);
+  console.log(`Despesas aplicadas: ${resultado.despesasAplicadas}`);
+  console.log(`Consumos de limite: ${resultado.limitesAplicados}`);
+  console.log("Importação concluída.");
 }
-
-// ==========================================
-// EXECUÇÃO
-// ==========================================
 
 main()
   .catch((error) => {

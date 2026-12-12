@@ -3,24 +3,19 @@ import { addDays, addMonths, addWeeks, differenceInDays, endOfMonth, endOfWeek, 
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 // import GaugeChart from 'react-gauge-chart';
-import GaugeChart from 'react-gauge-component';
-import { BarLineChart } from "../components/ChartBar";
 import { Button } from "../components/Button";
+import { BarLineChart } from "../components/ChartBar";
 import { Heading } from "../components/Heading";
 import { MainDash } from "../components/MainDash";
 import { Sidebar } from "../components/Sidebar";
 import { SidebarRight } from "../components/SidebarRight";
 import { Text } from "../components/Text";
 import { useGlobal } from "../contexts/GlobalContext";
-import { BsCalendar } from "react-icons/bs";
-import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
-import { PopoverCard } from "../components/Popover";
-import PeriodLabel from "../components/PeriodLabel";
 import { api } from "../services/api";
 import "../styles/admin.css";
 import "../styles/dashboard.css";
-import { ResumoObrigacoes, TransacaoFiltradas } from "../utils/types";
 import { parseLocalDate, toApiPeriod } from "../utils/datePeriod";
+import { ResumoObrigacoes, TransacaoFiltradas } from "../utils/types";
 import { toLocalDateTimeString } from "./Transacoes";
 
 interface IBalancoPeriodo {
@@ -301,356 +296,241 @@ export function Relatorio() {
         <Sidebar selected={1} />
         <MainDash title="Relatório">
           <div className="w-full h-full flex flex-col gap-4 py-2 px-4" >
-            <div className="w-full gap-4 flex flex-col">
-              <div className="flex w-full justify-between gap-2 md:flex-row flex-col">
-                <PopoverCard trigger={
-                  <div className="select-block relative w-full h-11 bg-cardLigth dark:bg-headerDark rounded-xl pl-4 pr-10 dark:text-white text-black items-center flex cursor-pointer gap-3">
-                    <BsCalendar size={16} />
-                    <div>Período</div>
-                  </div>
-                }>
-                  <div className="flex flex-col gap-4 w-full">
-                    <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
-                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
-                        const hoje = new Date();
-                        setPeriodType("semestral");
-                        setCurrentDate(hoje);
-                        _setDataInicio(toLocalDateTimeString(startOfSemester(hoje)));
-                        _setDataFim(toLocalDateTimeString(endOfSemester(hoje)));
-                      }}>Semestral</button>
-                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
-                        const hoje = new Date();
-                        setPeriodType("mensal");
-                        setCurrentDate(hoje);
-                        _setDataInicio(toLocalDateTimeString(startOfMonth(hoje)));
-                        _setDataFim(toLocalDateTimeString(endOfMonth(hoje)));
-                      }}>Mensal</button>
-                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
-                        const hoje = new Date();
-                        setPeriodType("semanal");
-                        setCurrentDate(hoje);
-                        _setDataInicio(toLocalDateTimeString(startOfWeek(hoje, { weekStartsOn: 1 })));
-                        _setDataFim(toLocalDateTimeString(endOfWeek(hoje, { weekStartsOn: 1 })));
-                      }}>Semanal</button>
-                      <button className="w-full flex items-center justify-center border-l px-2" onClick={() => setPeriodType("personalizado")}>Personalizado</button>
-                    </div>
-                  </div>
-                </PopoverCard>
-                <div className="select-block relative h-11 bg-cardLigth dark:bg-headerDark rounded-xl px-2 dark:text-white text-black items-center flex cursor-pointer gap-2 justify-between">
-                  <FaChevronLeft onClick={handlePrevious} size={18} />
-                  <PeriodLabel periodType={periodType} currentDate={currentDate} dataFim={dataFim} dataInicio={dataInicio} onChangeDataFim={_setDataFim} onChangeDataInicio={_setDataInicio} />
-                  <FaChevronRight onClick={handleNext} size={18} />
-                </div>
+
+
+
+            <section className="rounded-lg border border-primary/30 bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-3">
+              <div>
+                <Heading size="sm">Análise financeira detalhada</Heading>
+                <Text size="sm">
+                  Processamento analítico sob demanda para o período selecionado.
+                </Text>
               </div>
+              <Button
+                typeButton="primary"
+                onClick={gerarAnalise}
+                disabled={gerandoAnalise}
+              >
+                {gerandoAnalise ? "Gerando análise..." : "Gerar análise detalhada"}
+              </Button>
+              {erroAnalise && (
+                <Text size="sm" className="text-despesa">{erroAnalise}</Text>
+              )}
+              {gerandoAnalise && (
+                <Text size="sm">A análise está sendo processada. Isso pode levar alguns segundos.</Text>
+              )}
+            </section>
 
-              <div className="w-full flex flex-col">
-                <Text>Período atual</Text>
-                <div className="flex md:flex-row flex-col gap-4">
-                  <Text>
-                    Receitas:  {new Intl.NumberFormat(
-                      "pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    }).format(
-                      relatorio?.balancoPeriodo?.valorReceitas
-                    )}
-                  </Text>
-                  <Text>
-                    Despesas: {new Intl.NumberFormat(
-                      "pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    }).format(
-                      relatorio?.balancoPeriodo?.valorDespesas
-                    )}
-                  </Text>
-                  <Text>
-                    Saldo: {new Intl.NumberFormat(
-                      "pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    }).format(
-                      relatorio?.balancoPeriodo?.balanco
-                    )}
-
-                  </Text>
-                </div>
-              </div>
-
-              {
-                relatorio?.transacoesPeriodosAnteriores?.map((item, i) => (
-                  <div className="w-full flex flex-col">
-                    <Text>Período {-1 - i}</Text>
-                    <div className="flex md:flex-row flex-col gap-4">
-
-                      <Text>
-                        Receitas:  {new Intl.NumberFormat(
-                          "pt-BR", {
-                          style: "currency",
-                          currency: "BRL",
-                        }).format(
-                          item.valorReceitas
-                        )}
-                      </Text>
-                      <Text>
-                        Despesas: {new Intl.NumberFormat(
-                          "pt-BR", {
-                          style: "currency",
-                          currency: "BRL",
-                        }).format(
-                          item.valorDespesas
-                        )}
-                      </Text>
-                      <Text>
-                        Saldo: {new Intl.NumberFormat(
-                          "pt-BR", {
-                          style: "currency",
-                          currency: "BRL",
-                        }).format(
-                          item.balanco
-                        )}
-
-                      </Text>
-
-                    </div>
-                  </div>
-                ))
-              }
-            </div>
-
-
-              <section className="rounded-lg border border-primary/30 bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-3">
+            {analise && (
+              <section className="rounded-lg bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-4">
                 <div>
-                  <Heading size="sm">Análise financeira detalhada</Heading>
+                  <Heading size="sm">Resultado da análise</Heading>
                   <Text size="sm">
-                    Processamento analítico sob demanda para o período selecionado.
+                    Valores realizados consideram somente movimentações classificadas como realizadas.
                   </Text>
                 </div>
-                <Button
-                  typeButton="primary"
-                  onClick={gerarAnalise}
-                  disabled={gerandoAnalise}
-                >
-                  {gerandoAnalise ? "Gerando análise..." : "Gerar análise detalhada"}
-                </Button>
-                {erroAnalise && (
-                  <Text size="sm" className="text-despesa">{erroAnalise}</Text>
-                )}
-                {gerandoAnalise && (
-                  <Text size="sm">A análise está sendo processada. Isso pode levar alguns segundos.</Text>
-                )}
-              </section>
 
-              {analise && (
-                <section className="rounded-lg bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-4">
-                  <div>
-                    <Heading size="sm">Resultado da análise</Heading>
-                    <Text size="sm">
-                      Valores realizados consideram somente movimentações classificadas como realizadas.
-                    </Text>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {([
+                    ["Receitas realizadas", analise.resumo.realizado.receitas],
+                    ["Despesas realizadas", analise.resumo.realizado.despesas],
+                    ["Saldo realizado", analise.resumo.realizado.saldo],
+                  ] as const).map(([label, value]) => (
+                    <div key={label} className="rounded-lg border border-slate-400/30 p-3">
+                      <Text size="sm">{label}</Text>
+                      <div className="font-bold text-lg">{formatarMoeda(value)}</div>
+                    </div>
+                  ))}
+                </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <Heading size="sm">Indicadores financeiros</Heading>
+                  <Text size="sm">
+                    Indicadores calculados sobre receitas e despesas realizadas no período.
+                  </Text>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
                     {([
-                      ["Receitas realizadas", analise.resumo.realizado.receitas],
-                      ["Despesas realizadas", analise.resumo.realizado.despesas],
-                      ["Saldo realizado", analise.resumo.realizado.saldo],
-                    ] as const).map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-slate-400/30 p-3">
-                        <Text size="sm">{label}</Text>
-                        <div className="font-bold text-lg">{formatarMoeda(value)}</div>
+                      ["Taxa de poupança", analise.indicadores.taxaPoupancaPercentual],
+                      ["Comprometimento da renda", analise.indicadores.comprometimentoRendaPercentual],
+                      ["Concentração das 3 maiores categorias", analise.indicadores.concentracaoTop3CategoriasPercentual],
+                    ] as const).map(([titulo, valor]) => (
+                      <div key={titulo} className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">{titulo}</Text>
+                        <div className="font-bold text-lg">
+                          {valor === null
+                            ? "Indisponível (sem base de cálculo)"
+                            : `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                        </div>
                       </div>
                     ))}
+                    <div className="rounded-lg border border-slate-400/30 p-3">
+                      <Text size="sm">Média mensal de despesas</Text>
+                      <div className="font-bold text-lg">
+                        {analise.indicadores.mediaMensalDespesas === null
+                          ? "Indisponível (nenhum mês completo)"
+                          : formatarMoeda(analise.indicadores.mediaMensalDespesas)}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-400/30 p-3">
+                      <Text size="sm">Volatilidade mensal das despesas</Text>
+                      <div className="font-bold text-lg">
+                        {analise.indicadores.volatilidadeMensalDespesasPercentual === null
+                          ? analise.indicadores.quantidadeMesesCompletos < 3
+                            ? "Indisponível (exige 3 meses completos)"
+                            : "Indisponível (média mensal zero)"
+                          : `${Number(analise.indicadores.volatilidadeMensalDespesasPercentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                      </div>
+                    </div>
                   </div>
+                  <Text size="sm">
+                    Média e volatilidade consideram {analise.indicadores.quantidadeMesesCompletos} mês(es) calendário completo(s). Meses parciais nas extremidades são desconsiderados; a volatilidade usa o desvio-padrão populacional e exige ao menos três meses completos.
+                  </Text>
+                </div>
 
-                  <div>
-                    <Heading size="sm">Indicadores financeiros</Heading>
-                    <Text size="sm">
-                      Indicadores calculados sobre receitas e despesas realizadas no período.
-                    </Text>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
-                      {([
-                        ["Taxa de poupança", analise.indicadores.taxaPoupancaPercentual],
-                        ["Comprometimento da renda", analise.indicadores.comprometimentoRendaPercentual],
-                        ["Concentração das 3 maiores categorias", analise.indicadores.concentracaoTop3CategoriasPercentual],
-                      ] as const).map(([titulo, valor]) => (
-                        <div key={titulo} className="rounded-lg border border-slate-400/30 p-3">
-                          <Text size="sm">{titulo}</Text>
-                          <div className="font-bold text-lg">
-                            {valor === null
-                              ? "Indisponível (sem base de cálculo)"
-                              : `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                <div>
+                  <Heading size="sm">Despesas não pagas no período</Heading>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+                    <div className="rounded-lg border border-slate-400/30 p-3">
+                      <Text size="sm">Pendentes</Text>
+                      <div className="font-semibold">{formatarMoeda(analise.resumo.despesasPendentes.valorPendente)}</div>
+                      <Text size="sm">{analise.resumo.despesasPendentes.quantidadePendente} ocorrência(s)</Text>
+                    </div>
+                    <div className="rounded-lg border border-slate-400/30 p-3">
+                      <Text size="sm">Atrasadas</Text>
+                      <div className="font-semibold">{formatarMoeda(analise.resumo.despesasPendentes.valorAtrasado)}</div>
+                      <Text size="sm">{analise.resumo.despesasPendentes.quantidadeAtrasada} ocorrência(s)</Text>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <Heading size="sm">Despesas por categoria</Heading>
+                  {analise.categorias.categorias.length ? (
+                    <div className="mt-2 flex flex-col gap-2">
+                      {analise.categorias.categorias.map((categoria) => (
+                        <div key={categoria.categoriaId ?? categoria.categoria} className="flex flex-col gap-1">
+                          <div className="flex justify-between gap-3 text-sm">
+                            <span>{categoria.categoria}</span>
+                            <span className="font-semibold whitespace-nowrap">
+                              {formatarMoeda(categoria.valor)} · {Number(categoria.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full bg-slate-400/20 overflow-hidden">
+                            <div
+                              className="h-full bg-primary rounded-full"
+                              style={{ width: `${Math.max(0, Math.min(100, Number(categoria.percentual)))}%` }}
+                            />
                           </div>
                         </div>
                       ))}
-                      <div className="rounded-lg border border-slate-400/30 p-3">
-                        <Text size="sm">Média mensal de despesas</Text>
-                        <div className="font-bold text-lg">
-                          {analise.indicadores.mediaMensalDespesas === null
-                            ? "Indisponível (nenhum mês completo)"
-                            : formatarMoeda(analise.indicadores.mediaMensalDespesas)}
-                        </div>
-                      </div>
-                      <div className="rounded-lg border border-slate-400/30 p-3">
-                        <Text size="sm">Volatilidade mensal das despesas</Text>
-                        <div className="font-bold text-lg">
-                          {analise.indicadores.volatilidadeMensalDespesasPercentual === null
-                            ? analise.indicadores.quantidadeMesesCompletos < 3
-                              ? "Indisponível (exige 3 meses completos)"
-                              : "Indisponível (média mensal zero)"
-                            : `${Number(analise.indicadores.volatilidadeMensalDespesasPercentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
-                        </div>
-                      </div>
                     </div>
-                    <Text size="sm">
-                      Média e volatilidade consideram {analise.indicadores.quantidadeMesesCompletos} mês(es) calendário completo(s). Meses parciais nas extremidades são desconsiderados; a volatilidade usa o desvio-padrão populacional e exige ao menos três meses completos.
-                    </Text>
-                  </div>
+                  ) : (
+                    <Text size="sm">Não há despesas realizadas por categoria neste período.</Text>
+                  )}
+                </div>
 
-                  <div>
-                    <Heading size="sm">Despesas não pagas no período</Heading>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
-                      <div className="rounded-lg border border-slate-400/30 p-3">
-                        <Text size="sm">Pendentes</Text>
-                        <div className="font-semibold">{formatarMoeda(analise.resumo.despesasPendentes.valorPendente)}</div>
-                        <Text size="sm">{analise.resumo.despesasPendentes.quantidadePendente} ocorrência(s)</Text>
-                      </div>
-                      <div className="rounded-lg border border-slate-400/30 p-3">
-                        <Text size="sm">Atrasadas</Text>
-                        <div className="font-semibold">{formatarMoeda(analise.resumo.despesasPendentes.valorAtrasado)}</div>
-                        <Text size="sm">{analise.resumo.despesasPendentes.quantidadeAtrasada} ocorrência(s)</Text>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <Heading size="sm">Despesas por categoria</Heading>
-                    {analise.categorias.categorias.length ? (
-                      <div className="mt-2 flex flex-col gap-2">
-                        {analise.categorias.categorias.map((categoria) => (
-                          <div key={categoria.categoriaId ?? categoria.categoria} className="flex flex-col gap-1">
-                            <div className="flex justify-between gap-3 text-sm">
-                              <span>{categoria.categoria}</span>
-                              <span className="font-semibold whitespace-nowrap">
-                                {formatarMoeda(categoria.valor)} · {Number(categoria.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
-                              </span>
-                            </div>
-                            <div className="h-2 rounded-full bg-slate-400/20 overflow-hidden">
-                              <div
-                                className="h-full bg-primary rounded-full"
-                                style={{ width: `${Math.max(0, Math.min(100, Number(categoria.percentual)))}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <Text size="sm">Não há despesas realizadas por categoria neste período.</Text>
-                    )}
-                  </div>
-
-                  <div>
-                    <Heading size="sm">Comparação com o período anterior</Heading>
-                    {analise.comparacaoPeriodos.disponivel && analise.comparacaoPeriodos.atual && analise.comparacaoPeriodos.anterior ? (
-                      <div className="overflow-x-auto mt-2">
-                        <table className="w-full text-sm text-left">
-                          <thead>
-                            <tr>
-                              <th className="py-2">Indicador</th>
-                              <th className="py-2">Atual</th>
-                              <th className="py-2">Anterior</th>
-                              <th className="py-2">Variação</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(["receitas", "despesas", "saldo"] as const).map((campo) => (
-                              <tr key={campo} className="border-t border-slate-400/20">
-                                <td className="py-2 capitalize">{campo}</td>
-                                <td className="py-2">{formatarMoeda(analise.comparacaoPeriodos.atual![campo])}</td>
-                                <td className="py-2">{formatarMoeda(analise.comparacaoPeriodos.anterior![campo])}</td>
-                                <td className="py-2">
-                                  {analise.comparacaoPeriodos.variacaoPercentual?.[campo] == null
-                                    ? "Indisponível (base zero)"
-                                    : `${Number(analise.comparacaoPeriodos.variacaoPercentual?.[campo]).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <Text size="sm">Comparação indisponível: a janela de análise não cobre integralmente o período anterior.</Text>
-                    )}
-                  </div>
-
-                  <div>
-                    <Heading size="sm">Evolução das despesas por categoria</Heading>
-                    <Text size="sm">
-                      As cinco categorias com maior despesa realizada são exibidas individualmente; as demais, quando existirem, são agrupadas em Outras.
-                    </Text>
-                    {analise.evolucaoCategorias.categorias.length ? (
-                      <div className="overflow-x-auto mt-2">
-                        <table className="w-full text-sm text-left">
-                          <thead>
-                            <tr>
-                              <th className="py-2">Categoria</th>
-                              {analise.evolucaoCategorias.categorias[0].agrupamentos.map((grupo) => (
-                                <th key={grupo.inicio} className="py-2 px-2 whitespace-nowrap">
-                                  {grupo.rotulo}{grupo.parcial ? " *" : ""}
-                                </th>
-                              ))}
-                              <th className="py-2">Total</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {analise.evolucaoCategorias.categorias.map((categoria) => (
-                              <tr key={categoria.categoriaId ?? categoria.categoria} className="border-t border-slate-400/20">
-                                <td className="py-2 pr-3">{categoria.categoria}</td>
-                                {categoria.agrupamentos.map((grupo) => (
-                                  <td key={grupo.inicio} className="py-2 px-2 whitespace-nowrap">
-                                    {formatarMoeda(grupo.valor)}
-                                  </td>
-                                ))}
-                                <td className="py-2 font-semibold whitespace-nowrap">{formatarMoeda(categoria.total)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <Text size="sm">Não há despesas realizadas por categoria no período analisado.</Text>
-                    )}
-                    <Text size="sm">* Agrupamento parcialmente coberto pelo período analisado. Valores sem movimentação são apresentados como zero.</Text>
-                  </div>
-
-                  <div>
-                    <Heading size="sm">Evolução do período</Heading>
+                <div>
+                  <Heading size="sm">Comparação com o período anterior</Heading>
+                  {analise.comparacaoPeriodos.disponivel && analise.comparacaoPeriodos.atual && analise.comparacaoPeriodos.anterior ? (
                     <div className="overflow-x-auto mt-2">
                       <table className="w-full text-sm text-left">
                         <thead>
                           <tr>
-                            <th className="py-2">Intervalo</th>
-                            <th className="py-2">Receitas</th>
-                            <th className="py-2">Despesas</th>
-                            <th className="py-2">Saldo</th>
+                            <th className="py-2">Indicador</th>
+                            <th className="py-2">Atual</th>
+                            <th className="py-2">Anterior</th>
+                            <th className="py-2">Variação</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {analise.evolucao.agrupamentos.map((grupo) => (
-                            <tr key={grupo.inicio} className="border-t border-slate-400/20">
-                              <td className="py-2">{grupo.rotulo}{grupo.parcial ? " *" : ""}</td>
-                              <td className="py-2">{formatarMoeda(grupo.receitas)}</td>
-                              <td className="py-2">{formatarMoeda(grupo.despesas)}</td>
-                              <td className="py-2">{formatarMoeda(grupo.saldo)}</td>
+                          {(["receitas", "despesas", "saldo"] as const).map((campo) => (
+                            <tr key={campo} className="border-t border-slate-400/20">
+                              <td className="py-2 capitalize">{campo}</td>
+                              <td className="py-2">{formatarMoeda(analise.comparacaoPeriodos.atual![campo])}</td>
+                              <td className="py-2">{formatarMoeda(analise.comparacaoPeriodos.anterior![campo])}</td>
+                              <td className="py-2">
+                                {analise.comparacaoPeriodos.variacaoPercentual?.[campo] == null
+                                  ? "Indisponível (base zero)"
+                                  : `${Number(analise.comparacaoPeriodos.variacaoPercentual?.[campo]).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                    <Text size="sm">* Agrupamento parcialmente coberto pelo período analisado.</Text>
+                  ) : (
+                    <Text size="sm">Comparação indisponível: a janela de análise não cobre integralmente o período anterior.</Text>
+                  )}
+                </div>
+
+                <div>
+                  <Heading size="sm">Evolução das despesas por categoria</Heading>
+                  <Text size="sm">
+                    As cinco categorias com maior despesa realizada são exibidas individualmente; as demais, quando existirem, são agrupadas em Outras.
+                  </Text>
+                  {analise.evolucaoCategorias.categorias.length ? (
+                    <div className="overflow-x-auto mt-2">
+                      <table className="w-full text-sm text-left">
+                        <thead>
+                          <tr>
+                            <th className="py-2">Categoria</th>
+                            {analise.evolucaoCategorias.categorias[0].agrupamentos.map((grupo) => (
+                              <th key={grupo.inicio} className="py-2 px-2 whitespace-nowrap">
+                                {grupo.rotulo}{grupo.parcial ? " *" : ""}
+                              </th>
+                            ))}
+                            <th className="py-2">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {analise.evolucaoCategorias.categorias.map((categoria) => (
+                            <tr key={categoria.categoriaId ?? categoria.categoria} className="border-t border-slate-400/20">
+                              <td className="py-2 pr-3">{categoria.categoria}</td>
+                              {categoria.agrupamentos.map((grupo) => (
+                                <td key={grupo.inicio} className="py-2 px-2 whitespace-nowrap">
+                                  {formatarMoeda(grupo.valor)}
+                                </td>
+                              ))}
+                              <td className="py-2 font-semibold whitespace-nowrap">{formatarMoeda(categoria.total)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <Text size="sm">Não há despesas realizadas por categoria no período analisado.</Text>
+                  )}
+                  <Text size="sm">* Agrupamento parcialmente coberto pelo período analisado. Valores sem movimentação são apresentados como zero.</Text>
+                </div>
+
+                <div>
+                  <Heading size="sm">Evolução do período</Heading>
+                  <div className="overflow-x-auto mt-2">
+                    <table className="w-full text-sm text-left">
+                      <thead>
+                        <tr>
+                          <th className="py-2">Intervalo</th>
+                          <th className="py-2">Receitas</th>
+                          <th className="py-2">Despesas</th>
+                          <th className="py-2">Saldo</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {analise.evolucao.agrupamentos.map((grupo) => (
+                          <tr key={grupo.inicio} className="border-t border-slate-400/20">
+                            <td className="py-2">{grupo.rotulo}{grupo.parcial ? " *" : ""}</td>
+                            <td className="py-2">{formatarMoeda(grupo.receitas)}</td>
+                            <td className="py-2">{formatarMoeda(grupo.despesas)}</td>
+                            <td className="py-2">{formatarMoeda(grupo.saldo)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                </section>
-              )}
+                  <Text size="sm">* Agrupamento parcialmente coberto pelo período analisado.</Text>
+                </div>
+              </section>
+            )}
 
             <div className="bg-cardLigth dark:bg-cardDark rounded-lg px-4 py-3">
               <Heading size="sm">Obrigações em aberto — visão geral</Heading>
@@ -711,65 +591,6 @@ export function Relatorio() {
             </div>
 
 
-            {/* ---------------insights ------------------ */}
-            <div className="bg-cardLigth flex flex-col px-4 py-2 rounded-lg dark:bg-cardDark ">
-              <div className="h-10 flex items-center justify-between " >
-                <Heading size="sm">Diagnóstico saúde financeira</Heading>
-              </div>
-
-              <div className="">
-                <GaugeChart value={relatorio.isf}
-                  labels={{
-                    tickLabels: {
-                      ticks: [{
-                        value: 30,
-                      }, {
-                        value: 60
-                      }, {
-                        value: 80
-                      }],
-                      defaultTickValueConfig: {
-                        formatTextValue: (valor) => valor
-                      },
-
-                    },
-                    valueLabel: {
-                      matchColorWithArc: true,
-                      formatTextValue: (value) => value,
-                    },
-                  }}
-                  arc={{
-                    subArcs: [{
-                      color: "#E85C70",
-                      length: 0.3,
-
-
-                    }, {
-                      color: "#F6BA60",
-                      length: 0.3,
-
-
-                    }, {
-                      color: "#22C55E",
-                      length: 0.2,
-
-                    }, {
-                      color: "#9042FB",
-                      length: 0.2,
-
-                    }
-                    ],
-                    cornerRadius: 4,
-                    padding: 0.02,
-                  }}
-                  type="semicircle"
-                />
-
-                <Text>Índice de saúde financeira: <>{relatorio.isf <= 30 ? "Crítica" : relatorio.isf <= 60 ? "Atenção" : relatorio.isf <= 80 ? "Boa" : "Exelente"}</></Text>
-              </div>
-
-
-            </div>
 
 
 
