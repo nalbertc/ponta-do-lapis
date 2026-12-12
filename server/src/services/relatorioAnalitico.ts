@@ -111,6 +111,24 @@ const respostaSchema = z.object({
       parcial: z.boolean(),
     })),
   }),
+  evolucaoCategorias: z.object({
+    periodo: intervaloSchema.extend({ timeZone: z.string().min(1) }),
+    granularidade: z.enum(["diaria", "semanal", "mensal"]),
+    categorias: z.array(z.object({
+      categoriaId: z.string().nullable(),
+      categoria: z.string().min(1),
+      total: valorMonetarioSchema,
+      quantidade: quantidadeSchema,
+      agrupamentos: z.array(z.object({
+        inicio: dataComFusoSchema,
+        fimExclusivo: dataComFusoSchema,
+        rotulo: z.string().min(1),
+        valor: valorMonetarioSchema,
+        quantidade: quantidadeSchema,
+        parcial: z.boolean(),
+      })),
+    })),
+  }),
 });
 
 export type ResultadoRelatorioAnalitico = z.infer<typeof respostaSchema>;
