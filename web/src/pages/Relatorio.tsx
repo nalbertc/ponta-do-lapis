@@ -142,6 +142,24 @@ interface ResultadoRelatorioAnalitico {
       parcial: boolean;
     }[];
   };
+  evolucaoCategorias: {
+    periodo: { inicio: string; fimExclusivo: string; timeZone: string };
+    granularidade: "diaria" | "semanal" | "mensal";
+    categorias: {
+      categoriaId: string | null;
+      categoria: string;
+      total: string;
+      quantidade: number;
+      agrupamentos: {
+        inicio: string;
+        fimExclusivo: string;
+        rotulo: string;
+        valor: string;
+        quantidade: number;
+        parcial: boolean;
+      }[];
+    }[];
+  };
 }
 
 function formatarMoeda(valor: string | number) {
@@ -563,6 +581,46 @@ export function Relatorio() {
                     ) : (
                       <Text size="sm">Comparação indisponível: a janela de análise não cobre integralmente o período anterior.</Text>
                     )}
+                  </div>
+
+                  <div>
+                    <Heading size="sm">Evolução das despesas por categoria</Heading>
+                    <Text size="sm">
+                      As cinco categorias com maior despesa realizada são exibidas individualmente; as demais, quando existirem, são agrupadas em Outras.
+                    </Text>
+                    {analise.evolucaoCategorias.categorias.length ? (
+                      <div className="overflow-x-auto mt-2">
+                        <table className="w-full text-sm text-left">
+                          <thead>
+                            <tr>
+                              <th className="py-2">Categoria</th>
+                              {analise.evolucaoCategorias.categorias[0].agrupamentos.map((grupo) => (
+                                <th key={grupo.inicio} className="py-2 px-2 whitespace-nowrap">
+                                  {grupo.rotulo}{grupo.parcial ? " *" : ""}
+                                </th>
+                              ))}
+                              <th className="py-2">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {analise.evolucaoCategorias.categorias.map((categoria) => (
+                              <tr key={categoria.categoriaId ?? categoria.categoria} className="border-t border-slate-400/20">
+                                <td className="py-2 pr-3">{categoria.categoria}</td>
+                                {categoria.agrupamentos.map((grupo) => (
+                                  <td key={grupo.inicio} className="py-2 px-2 whitespace-nowrap">
+                                    {formatarMoeda(grupo.valor)}
+                                  </td>
+                                ))}
+                                <td className="py-2 font-semibold whitespace-nowrap">{formatarMoeda(categoria.total)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <Text size="sm">Não há despesas realizadas por categoria no período analisado.</Text>
+                    )}
+                    <Text size="sm">* Agrupamento parcialmente coberto pelo período analisado. Valores sem movimentação são apresentados como zero.</Text>
                   </div>
 
                   <div>
