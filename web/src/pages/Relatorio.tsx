@@ -127,6 +127,32 @@ interface ResultadoRelatorioAnalitico {
       saldo: string | null;
     };
   };
+  comparacaoTrimestres:
+    | {
+        disponivel: true;
+        motivo: null;
+        parcial: boolean;
+        periodos: {
+          trimestre1: { inicio: string; fimExclusivo: string };
+          trimestre2: { inicio: string; fimExclusivo: string };
+        };
+        trimestre1: { receitas: string; despesas: string; saldo: string };
+        trimestre2: { receitas: string; despesas: string; saldo: string };
+        variacaoAbsoluta: { receitas: string; despesas: string; saldo: string };
+        variacaoPercentual: {
+          receitas: string | null;
+          despesas: string | null;
+          saldo: string | null;
+        };
+      }
+    | {
+        disponivel: false;
+        motivo: string;
+        periodos: {
+          trimestre1: { inicio: string; fimExclusivo: string };
+          trimestre2: { inicio: string; fimExclusivo: string };
+        } | null;
+      };
   evolucao: {
     periodo: { inicio: string; fimExclusivo: string; timeZone: string };
     agrupamentos: {
@@ -510,6 +536,58 @@ export function Relatorio() {
                     <Text size="sm">Comparação indisponível: a janela de análise não cobre integralmente o período anterior.</Text>
                   )}
                 </div>
+
+                {periodType === "semestral" && (
+                  <div>
+                    <Heading size="sm">Comparação entre trimestres</Heading>
+                    {analise.comparacaoTrimestres.disponivel ? (
+                      <>
+                        <Text size="sm">
+                          {analise.comparacaoTrimestres.parcial
+                            ? "Comparação do trecho transcorrido do segundo trimestre com o mesmo intervalo do primeiro trimestre."
+                            : "Comparação entre os dois trimestres completos do semestre."}
+                        </Text>
+                        <div className="overflow-x-auto mt-2">
+                          <table className="w-full text-sm text-left">
+                            <thead>
+                              <tr>
+                                <th className="py-2">Indicador</th>
+                                <th className="py-2">1º trimestre</th>
+                                <th className="py-2">2º trimestre{analise.comparacaoTrimestres.parcial ? " (parcial)" : ""}</th>
+                                <th className="py-2">Variação</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(["receitas", "despesas", "saldo"] as const).map((campo) => (
+                                <tr key={campo} className="border-t border-slate-400/20">
+                                  <td className="py-2 capitalize">{campo}</td>
+                                  <td className="py-2">{formatarMoeda(analise.comparacaoTrimestres.trimestre1[campo])}</td>
+                                  <td className="py-2">{formatarMoeda(analise.comparacaoTrimestres.trimestre2[campo])}</td>
+                                  <td className="py-2">
+                                    {analise.comparacaoTrimestres.variacaoPercentual[campo] == null
+                                      ? "Indisponível (base zero)"
+                                      : `${Number(analise.comparacaoTrimestres.variacaoPercentual[campo]).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}
+                                    <span className="block text-xs text-slate-500">
+                                      {formatarMoeda(analise.comparacaoTrimestres.variacaoAbsoluta[campo])}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    ) : (
+                      <Text size="sm">
+                        {analise.comparacaoTrimestres.motivo === "primeiro_trimestre_em_andamento"
+                          ? "Comparação indisponível durante o primeiro trimestre: ainda não existe um trimestre anterior dentro do semestre."
+                          : analise.comparacaoTrimestres.motivo === "janela_analise_insuficiente"
+                            ? "Comparação indisponível: o histórico carregado não cobre integralmente os intervalos necessários."
+                            : "Comparação entre trimestres indisponível para este período."}
+                      </Text>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <Heading size="sm">Evolução das despesas por categoria</Heading>
