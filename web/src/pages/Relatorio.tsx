@@ -3,10 +3,14 @@ import { addDays, addMonths, addWeeks, differenceInDays, endOfMonth, endOfWeek, 
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 // import GaugeChart from 'react-gauge-chart';
+import { BsCalendar } from "react-icons/bs";
+import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import { Button } from "../components/Button";
 import { BarLineChart } from "../components/ChartBar";
 import { Heading } from "../components/Heading";
 import { MainDash } from "../components/MainDash";
+import PeriodLabel from "../components/PeriodLabel";
+import { PopoverCard } from "../components/Popover";
 import { Sidebar } from "../components/Sidebar";
 import { SidebarRight } from "../components/SidebarRight";
 import { Text } from "../components/Text";
@@ -296,7 +300,51 @@ export function Relatorio() {
         <Sidebar selected={1} />
         <MainDash title="Relatório">
           <div className="w-full h-full flex flex-col gap-4 py-2 px-4" >
+            <div className="w-full gap-4 flex flex-col">
+              <div className="flex w-full justify-between gap-2 md:flex-row flex-col">
+                <PopoverCard trigger={
+                  <div className="select-block relative w-full h-11 bg-cardLigth dark:bg-headerDark rounded-xl pl-4 pr-10 dark:text-white text-black items-center flex cursor-pointer gap-3">
+                    <BsCalendar size={16} />
+                    <div>Período</div>
+                  </div>
+                }>
+                  <div className="flex flex-col gap-4 w-full">
+                    <div className="h-10 rounded-lg border dark:bg-cardDark bg-cardLigth flex font-medium">
+                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
+                        const hoje = new Date();
+                        setPeriodType("semestral");
+                        setCurrentDate(hoje);
+                        _setDataInicio(toLocalDateTimeString(startOfSemester(hoje)));
+                        _setDataFim(toLocalDateTimeString(endOfSemester(hoje)));
+                      }}>Semestral</button>
+                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
+                        const hoje = new Date();
+                        setPeriodType("mensal");
+                        setCurrentDate(hoje);
+                        _setDataInicio(toLocalDateTimeString(startOfMonth(hoje)));
+                        _setDataFim(toLocalDateTimeString(endOfMonth(hoje)));
+                      }}>Mensal</button>
+                      <button className="w-full flex items-center justify-center border-r px-2" onClick={() => {
+                        const hoje = new Date();
+                        setPeriodType("semanal");
+                        setCurrentDate(hoje);
+                        _setDataInicio(toLocalDateTimeString(startOfWeek(hoje, { weekStartsOn: 1 })));
+                        _setDataFim(toLocalDateTimeString(endOfWeek(hoje, { weekStartsOn: 1 })));
+                      }}>Semanal</button>
+                      <button className="w-full flex items-center justify-center border-l px-2" onClick={() => setPeriodType("personalizado")}>Personalizado</button>
+                    </div>
+                  </div>
+                </PopoverCard>
+                <div className="select-block relative h-11 bg-cardLigth dark:bg-headerDark rounded-xl px-2 dark:text-white text-black items-center flex cursor-pointer gap-2 justify-between">
+                  <FaChevronLeft onClick={handlePrevious} size={18} />
+                  <PeriodLabel periodType={periodType} currentDate={currentDate} dataFim={dataFim} dataInicio={dataInicio} onChangeDataFim={_setDataFim} onChangeDataInicio={_setDataInicio} />
+                  <FaChevronRight onClick={handleNext} size={18} />
+                </div>
+              </div>
 
+
+
+            </div>
 
 
             <section className="rounded-lg border border-primary/30 bg-cardLigth dark:bg-cardDark p-4 flex flex-col gap-3">
