@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.categorias import calcular_despesas_por_categoria
 from app.services.relatorio.comparacao import calcular_comparacao_periodos
+from app.services.relatorio.comparacao_trimestres import calcular_comparacao_trimestres
 from app.services.relatorio.evolucao import calcular_evolucao
 from app.services.relatorio.evolucao_categorias import calcular_evolucao_categorias
 from app.services.relatorio.indicadores import calcular_indicadores_financeiros
@@ -50,6 +51,7 @@ def gerar_relatorio_analitico(
     resumo = calcular_resumo_financeiro(payload)
     categorias = calcular_despesas_por_categoria(payload)
     comparacao = calcular_comparacao_periodos(payload)
+    comparacao_trimestres = calcular_comparacao_trimestres(payload)
     evolucao = calcular_evolucao(payload)
     evolucao_categorias = calcular_evolucao_categorias(payload)
     indicadores = calcular_indicadores_financeiros(payload)
@@ -61,6 +63,7 @@ def gerar_relatorio_analitico(
         "categorias": categorias,
         "indicadores": indicadores,
         "comparacaoPeriodos": comparacao,
+        "comparacaoTrimestres": comparacao_trimestres,
         "evolucao": evolucao,
         "evolucaoCategorias": evolucao_categorias,
     }
