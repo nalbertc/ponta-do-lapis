@@ -74,6 +74,9 @@ const respostaValida = {
     taxaPoupancaPercentual: null,
     comprometimentoRendaPercentual: null,
     concentracaoTop3CategoriasPercentual: null,
+    mediaMensalDespesas: "0.00",
+    volatilidadeMensalDespesasPercentual: null,
+    quantidadeMesesCompletos: 1,
   },
   comparacaoPeriodos: {
     disponivel: true,
