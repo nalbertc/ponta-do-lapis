@@ -1,0 +1,96 @@
+import unittest
+
+from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.evolucao_categorias import calcular_evolucao_categorias
+
+
+def transacao(id, valor, categoria_id, categoria, data="2026-01-15T12:00:00.000Z",
+              tipo="despesa", estado="realizada"):
+    return {
+        "id": id, "origem": "transacao", "tipo": tipo, "valor": valor,
+        "dataLancamento": data, "vencimento": None, "estado": estado,
+        "categoriaId": categoria_id, "categoria": categoria,
+    }
+
+
+def payload_com(transacoes, granularidade="semanal",
+                tipo_analise="retrospectiva",
+                referencia="2026-02-01T12:00:00.000Z"):
+    return PayloadRelatorioAnaliticoSchema.model_validate({
+        "versaoContrato": "2.0",
+        "contexto": {
+            "modalidade": "mensal", "tipoAnalise": tipo_analise,
+            "periodoCompleto": tipo_analise == "retrospectiva",
+            "granularidade": granularidade,
+            "periodoSolicitado": {
+                "inicio": "2026-01-01T03:00:00.000Z",
+                "fimExclusivo": "2026-02-01T03:00:00.000Z",
+            },
+            "janelaAnalise": {
+                "inicio": "2025-12-01T03:00:00.000Z",
+                "fimExclusivo": "2026-02-01T03:00:00.000Z",
+            },
+            "timeZone": "America/Sao_Paulo", "referencia": referencia,
+        },
+        "transacoes": transacoes,
+    })
+
+
+class TestEvolucaoCategorias(unittest.TestCase):
+    def test_distribui_valores_nos_agrupamentos_e_preserva_zeros(self):
+        resultado = calcular_evolucao_categorias(payload_com([
+            transacao("1", "100.00", "a", "Alimentação",
+                      "2026-01-06T12:00:00.000Z"),
+            transacao("2", "50.00", "a", "Alimentação",
+                      "2026-01-20T12:00:00.000Z"),
+            transacao("3", "30.00", "b", "Transporte",
+                      "2026-01-20T12:00:00.000Z"),
+        ]))
+        alimentacao = next(c for c in resultado["categorias"] if c["categoria"] == "Alimentação")
+        self.assertEqual(alimentacao["total"], "150.00")
+        self.assertEqual(sum(Decimal(g["valor"]) for g in alimentacao["agrupamentos"]), Decimal("150.00"))
+        self.assertTrue(any(g["valor"] == "0.00" for g in alimentacao["agrupamentos"]))
+        self.assertEqual(resultado["granularidade"], "semanal")
+
+    def test_limita_a_cinco_categorias_e_agrupa_demais_em_outras(self):
+        transacoes = [
+            transacao(str(i), str(100 - i), f"id-{i}", f"Categoria {i}")
+            for i in range(1, 8)
+        ]
+        resultado = calcular_evolucao_categorias(payload_com(transacoes))
+        self.assertEqual(len(resultado["categorias"]), 6)
+        outras = resultado["categorias"][-1]
+        self.assertEqual(outras["categoria"], "Outras")
+        self.assertEqual(outras["total"], "13.00")
+
+    def test_considera_somente_despesas_realizadas_no_periodo(self):
+        resultado = calcular_evolucao_categorias(payload_com([
+            transacao("1", "20.00", "a", "Alimentação"),
+            transacao("2", "30.00", "b", "Pendente", estado="pendente"),
+            transacao("3", "40.00", "c", "Receita", tipo="receita"),
+            transacao("4", "50.00", "d", "Fora", data="2026-02-01T03:00:00.000Z"),
+        ]))
+        self.assertEqual(len(resultado["categorias"]), 1)
+        self.assertEqual(resultado["categorias"][0]["total"], "20.00")
+
+    def test_categoria_sem_id_e_sem_nome_e_identificada(self):
+        resultado = calcular_evolucao_categorias(payload_com([
+            transacao("1", "10.00", None, None),
+            transacao("2", "15.00", None, "  "),
+        ]))
+        self.assertEqual(resultado["categorias"][0]["categoria"], "Sem categoria")
+        self.assertEqual(resultado["categorias"][0]["total"], "25.00")
+
+    def test_acompanhamento_corta_na_data_de_referencia(self):
+        resultado = calcular_evolucao_categorias(payload_com(
+            [transacao("1", "10.00", "a", "Alimentação",
+                       "2026-01-20T12:00:00.000Z")],
+            tipo_analise="acompanhamento",
+            referencia="2026-01-10T12:00:00.000Z",
+        ))
+        self.assertEqual(resultado["categorias"], [])
+
+
+if __name__ == "__main__":
+    from decimal import Decimal
+    unittest.main()
