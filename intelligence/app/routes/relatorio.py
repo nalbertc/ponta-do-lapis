@@ -50,7 +50,7 @@ def gerar_relatorio_analitico(
     categorias = calcular_despesas_por_categoria(payload)
     comparacao = calcular_comparacao_periodos(payload)
     evolucao = calcular_evolucao(payload)
-    indicadores = calcular_indicadores_financeiros(resumo, categorias)
+    indicadores = calcular_indicadores_financeiros(payload)
 
     return {
         "status": "concluido",
