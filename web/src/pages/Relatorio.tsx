@@ -476,6 +476,21 @@ export function Relatorio() {
                 </div>
 
                 <div>
+                  <Heading size="sm">Receitas não realizadas</Heading>
+                  <Text size="sm">
+                    Receitas previstas no período que ainda não foram realizadas.
+                  </Text>
+                  <div className="rounded-lg border border-slate-400/30 p-3 mt-2">
+                    <div className="font-bold text-lg">
+                      {formatarMoeda(analise.resumo.receitasNaoRealizadas.valor)}
+                    </div>
+                    <Text size="sm">
+                      {analise.resumo.receitasNaoRealizadas.quantidade} ocorrência(s)
+                    </Text>
+                  </div>
+                </div>
+
+                <div>
                   <Heading size="sm">Indicadores financeiros</Heading>
                   <Text size="sm">
                     Indicadores calculados sobre receitas e despesas realizadas no período.
