@@ -18,6 +18,7 @@ import { getTransacoesPeriodo } from "../utils/formatar_transacaoes";
 import { getCurrentUser } from "../utils/getUser";
 import { criarFiltroContaDoUsuario } from "../utils/filtroContaDoUsuario";
 import { calcularDataPagamentoSimples } from "../utils/transacaoes_futuras";
+import { calcularRestauracaoLimiteCartao } from "../utils/calcularRestauracaoLimiteCartao";
 
 export default {
   async getAllTransactions(req: Request, res: Response) {
@@ -835,6 +836,20 @@ export default {
           return { status: "valor_original_indisponivel" as const };
         }
 
+        const valorRestauracaoCartao =
+          ehDespesaCartao && valorCompraCartao !== null
+            ? calcularRestauracaoLimiteCartao(
+                valorCompraCartao,
+                agendamentos
+                  .filter((item) => item.pago)
+                  .map((item) => item.valor),
+              )
+            : null;
+
+        if (ehDespesaCartao && valorRestauracaoCartao === null) {
+          return { status: "limite_cartao_inconsistente" as const };
+        }
+
         // Preserva cada ocorrência paga como transação independente.
         // O saldo não é movimentado novamente: a movimentação já ocorreu
         // quando o agendamento foi marcado como pago.
@@ -865,12 +880,16 @@ export default {
           where: { transacaoId: transacao.id },
         });
 
-        if (ehDespesaCartao && valorCompraCartao !== null) {
-          // O cadastro consumiu o limite pelo valor total da compra,
-          // não pelo valor individual de cada parcela.
+        if (
+          ehDespesaCartao &&
+          valorRestauracaoCartao !== null &&
+          valorRestauracaoCartao.greaterThan(0)
+        ) {
+          // O pagamento de cada parcela já devolveu seu valor ao limite.
+          // Na exclusão, restaura somente a parte ainda não devolvida.
           const restauracao = await tx.conta.updateMany({
             where: { id: conta.id, usuarioId: user.id },
-            data: { valor: { increment: valorCompraCartao } },
+            data: { valor: { increment: valorRestauracaoCartao } },
           });
 
           if (restauracao.count !== 1) {
@@ -956,6 +975,12 @@ export default {
       if (resultado.status === "valor_original_indisponivel") {
         return res.status(409).json(
           "Não é possível excluir esta compra parcelada no cartão com segurança: o valor total original não está registrado.",
+        );
+      }
+
+      if (resultado.status === "limite_cartao_inconsistente") {
+        return res.status(409).json(
+          "Não é possível excluir esta compra: os valores das parcelas pagas excedem o valor original registrado.",
         );
       }
 
