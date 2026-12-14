@@ -92,8 +92,20 @@ interface ResultadoRelatorioAnalitico {
       valorAtrasado: string;
       quantidadeAtrasada: number;
     };
-    futuro: { receitas: string; despesas: string; saldo: string };
-    projecoes: { receitas: string; despesas: string; saldo: string };
+    futuro: {
+      receitas: string;
+      despesas: string;
+      saldo: string;
+      quantidadeReceitas: number;
+      quantidadeDespesas: number;
+    };
+    projecoes: {
+      receitas: string;
+      despesas: string;
+      saldo: string;
+      quantidadeReceitas: number;
+      quantidadeDespesas: number;
+    };
     receitasNaoRealizadas: { valor: string; quantidade: number };
   };
   indicadores: {
@@ -415,6 +427,50 @@ export function Relatorio() {
                       <div className="font-bold text-lg">{formatarMoeda(value)}</div>
                     </div>
                   ))}
+                </div>
+
+                <div>
+                  <Heading size="sm">Movimentações futuras no período</Heading>
+                  <Text size="sm">
+                    Valores de ocorrências futuras dentro do período selecionado. No acompanhamento, podem incluir datas posteriores à referência da análise.
+                  </Text>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+                    {([
+                      ["Receitas futuras", analise.resumo.futuro.receitas],
+                      ["Despesas futuras", analise.resumo.futuro.despesas],
+                      ["Saldo futuro", analise.resumo.futuro.saldo],
+                    ] as const).map(([label, value]) => (
+                      <div key={label} className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">{label}</Text>
+                        <div className="font-bold text-lg">{formatarMoeda(value)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <Text size="sm">
+                    {analise.resumo.futuro.quantidadeReceitas} receita(s) e {analise.resumo.futuro.quantidadeDespesas} despesa(s) futura(s).
+                  </Text>
+                </div>
+
+                <div>
+                  <Heading size="sm">Projeções no período</Heading>
+                  <Text size="sm">
+                    Ocorrências projetadas de agendamentos recorrentes dentro do período selecionado.
+                  </Text>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+                    {([
+                      ["Receitas projetadas", analise.resumo.projecoes.receitas],
+                      ["Despesas projetadas", analise.resumo.projecoes.despesas],
+                      ["Saldo projetado", analise.resumo.projecoes.saldo],
+                    ] as const).map(([label, value]) => (
+                      <div key={label} className="rounded-lg border border-slate-400/30 p-3">
+                        <Text size="sm">{label}</Text>
+                        <div className="font-bold text-lg">{formatarMoeda(value)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <Text size="sm">
+                    {analise.resumo.projecoes.quantidadeReceitas} receita(s) e {analise.resumo.projecoes.quantidadeDespesas} despesa(s) projetada(s).
+                  </Text>
                 </div>
 
                 <div>
