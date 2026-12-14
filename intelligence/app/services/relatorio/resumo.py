@@ -3,6 +3,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.periodo import fim_observado
 
 _CENTAVO = Decimal("0.01")
 
@@ -50,6 +51,7 @@ def calcular_resumo_financeiro(payload: PayloadRelatorioAnaliticoSchema) -> dict
     não compõem os totais de receitas e despesas.
     """
     periodo = payload.contexto.periodoSolicitado
+    fim_realizado = fim_observado(payload.contexto)
     realizadas = _totais_vazios()
     futuras = _totais_vazios()
     projecoes = _totais_vazios()
@@ -72,7 +74,8 @@ def calcular_resumo_financeiro(payload: PayloadRelatorioAnaliticoSchema) -> dict
         estado = transacao.estado
 
         if estado == "realizada":
-            _adicionar(realizadas, transacao.tipo, valor)
+            if transacao.dataLancamento < fim_realizado:
+                _adicionar(realizadas, transacao.tipo, valor)
         elif estado == "pendente" and transacao.tipo == "despesa":
             despesas_pendentes["valorPendente"] += valor
             despesas_pendentes["quantidadePendente"] += 1
