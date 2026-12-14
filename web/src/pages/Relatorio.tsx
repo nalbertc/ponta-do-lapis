@@ -79,6 +79,7 @@ interface ResultadoRelatorioAnalitico {
   status: "concluido";
   versaoContrato: "2.0";
   resumo: {
+    periodo: { inicio: string; fimExclusivo: string };
     realizado: {
       receitas: string;
       despesas: string;
@@ -107,6 +108,7 @@ interface ResultadoRelatorioAnalitico {
       quantidadeDespesas: number;
     };
     receitasNaoRealizadas: { valor: string; quantidade: number };
+    quantidadeTransacoesForaPeriodo: number;
   };
   indicadores: {
     taxaPoupancaPercentual: string | null;
