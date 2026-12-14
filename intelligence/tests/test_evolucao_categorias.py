@@ -64,6 +64,32 @@ class TestEvolucaoCategorias(unittest.TestCase):
         self.assertEqual(outras["categoria"], "Outras")
         self.assertEqual(outras["total"], "187.00")
 
+    def test_total_de_outras_corresponde_a_soma_dos_agrupamentos_temporais(self):
+        transacoes = [
+            transacao(str(i), str(100 - i), f"id-{i}", f"Categoria {i}")
+            for i in range(1, 6)
+        ]
+        transacoes.extend([
+            transacao("6", "94.00", "id-6", "Categoria 6",
+                      "2026-01-06T12:00:00.000Z"),
+            transacao("7", "93.00", "id-7", "Categoria 7",
+                      "2026-01-20T12:00:00.000Z"),
+        ])
+
+        resultado = calcular_evolucao_categorias(payload_com(transacoes))
+        outras = next(c for c in resultado["categorias"] if c["categoria"] == "Outras")
+
+        self.assertEqual(outras["total"], "187.00")
+        self.assertEqual(
+            sum(Decimal(grupo["valor"]) for grupo in outras["agrupamentos"]),
+            Decimal("187.00"),
+        )
+        valores_por_grupo = [
+            Decimal(grupo["valor"]) for grupo in outras["agrupamentos"]
+        ]
+        self.assertEqual(sum(valores_por_grupo), Decimal("187.00"))
+        self.assertEqual(sum(valor > 0 for valor in valores_por_grupo), 2)
+
     def test_considera_somente_despesas_realizadas_no_periodo(self):
         resultado = calcular_evolucao_categorias(payload_com([
             transacao("1", "20.00", "a", "Alimentação"),
