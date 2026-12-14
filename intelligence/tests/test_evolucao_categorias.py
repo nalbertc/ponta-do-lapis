@@ -110,6 +110,25 @@ class TestEvolucaoCategorias(unittest.TestCase):
         ))
         self.assertEqual(resultado["categorias"], [])
 
+    def test_acompanhamento_preserva_categoria_com_valores_antes_da_referencia(self):
+        resultado = calcular_evolucao_categorias(payload_com(
+            [
+                transacao("1", "25.00", "a", "Alimentação",
+                          "2026-01-08T12:00:00.000Z"),
+                transacao("2", "40.00", "a", "Alimentação",
+                          "2026-01-20T12:00:00.000Z"),
+            ],
+            tipo_analise="acompanhamento",
+            referencia="2026-01-15T12:00:00.000Z",
+        ))
+        self.assertEqual(len(resultado["categorias"]), 1)
+        categoria = resultado["categorias"][0]
+        self.assertEqual(categoria["total"], "25.00")
+        self.assertEqual(
+            sum(Decimal(grupo["valor"]) for grupo in categoria["agrupamentos"]),
+            Decimal("25.00"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
