@@ -143,6 +143,7 @@ async function main() {
     where: { id: ID_USUARIO_DESTINO },
     include: {
       contas: {
+        orderBy: { dataCriacao: "asc" },
         select: {
           id: true,
           nome: true,
@@ -156,12 +157,11 @@ async function main() {
     throw new Error("Usuário de destino não encontrado.");
   }
 
-  if (usuario.contas.length !== 1) {
-    throw new Error(
-      `Esperada uma única conta. Encontradas: ${usuario.contas.length}`,
-    );
+  if (usuario.contas.length === 0) {
+    throw new Error("Usuário de destino não possui contas cadastradas.");
   }
 
+  // Quando houver várias contas, utiliza deterministicamente a mais antiga.
   const conta = usuario.contas[0];
 
   console.log(`Usuário: ${usuario.nome}`);
