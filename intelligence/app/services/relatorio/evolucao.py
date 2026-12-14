@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.periodo import fim_observado
 
 _CENTAVO = Decimal("0.01")
 
@@ -57,8 +58,7 @@ def calcular_evolucao(payload: PayloadRelatorioAnaliticoSchema) -> dict:
     inicio_local = periodo.inicio.astimezone(fuso)
     fim_local = periodo.fimExclusivo.astimezone(fuso)
 
-    if contexto.tipoAnalise == "acompanhamento":
-        fim_local = max(inicio_local, min(fim_local, contexto.referencia.astimezone(fuso)))
+    fim_local = fim_observado(contexto).astimezone(fuso)
 
     inicio_utc = inicio_local.astimezone(timezone.utc)
     fim_utc = fim_local.astimezone(timezone.utc)
