@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.periodo import fim_observado
 
 _CENTAVO = Decimal("0.01")
 _CEM = Decimal("100")
@@ -48,10 +49,7 @@ def _meses_calendario_completos(payload) -> dict[tuple[int, int], Decimal]:
     contexto = payload.contexto
     fuso = ZoneInfo(contexto.timeZone)
     inicio = contexto.periodoSolicitado.inicio.astimezone(fuso)
-    fim = contexto.periodoSolicitado.fimExclusivo.astimezone(fuso)
-
-    if contexto.tipoAnalise == "acompanhamento":
-        fim = min(fim, contexto.referencia.astimezone(fuso))
+    fim = fim_observado(contexto).astimezone(fuso)
 
     cursor = datetime(inicio.year, inicio.month, 1, tzinfo=fuso)
     meses: dict[tuple[int, int], Decimal] = {}
@@ -109,12 +107,15 @@ def calcular_indicadores_financeiros(
     de variação populacional e exige ao menos três meses completos.
     """
     periodo = payload.contexto.periodoSolicitado
+    fim_realizado = fim_observado(payload.contexto)
     receitas = Decimal("0")
     despesas = Decimal("0")
     categorias: dict[tuple[str, str], Decimal] = {}
 
     for transacao in payload.transacoes:
         if not (periodo.inicio <= transacao.dataLancamento < periodo.fimExclusivo):
+            continue
+        if transacao.dataLancamento >= fim_realizado:
             continue
         if transacao.estado != "realizada":
             continue
