@@ -181,6 +181,25 @@ class TestIndicadoresFinanceiros(unittest.TestCase):
         self.assertEqual(resultado["mediaMensalDespesas"], "200.00")
         self.assertIsNone(resultado["volatilidadeMensalDespesasPercentual"])
 
+    def test_acompanhamento_limita_indicadores_a_data_de_referencia(self):
+        payload = payload_com([
+            transacao("r-antes", "receita", "100.00",
+                      data="2026-01-15T11:00:00.000Z"),
+            transacao("d-antes", "despesa", "20.00", "a", "Moradia",
+                      data="2026-01-15T11:00:00.000Z"),
+            transacao("r-depois", "receita", "900.00",
+                      data="2026-01-20T12:00:00.000Z"),
+            transacao("d-depois", "despesa", "800.00", "b", "Lazer",
+                      data="2026-01-20T12:00:00.000Z"),
+        ], tipo_analise="acompanhamento",
+           referencia="2026-01-15T12:00:00.000Z")
+
+        resultado = calcular_indicadores_financeiros(payload)
+
+        self.assertEqual(resultado["taxaPoupancaPercentual"], "80.00")
+        self.assertEqual(resultado["comprometimentoRendaPercentual"], "20.00")
+        self.assertEqual(resultado["concentracaoTop3CategoriasPercentual"], "100.00")
+
     def test_volatilidade_exige_tres_meses_completos_e_media_positiva(self):
         dois_meses = payload_com(
             [
