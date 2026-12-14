@@ -3,6 +3,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
+from app.services.relatorio.periodo import fim_observado
 
 _CENTAVO = Decimal("0.01")
 
@@ -32,11 +33,14 @@ def calcular_despesas_por_categoria(
     Transações sem ID e sem nome de categoria são agrupadas em "Sem categoria".
     """
     periodo = payload.contexto.periodoSolicitado
+    fim_realizado = fim_observado(payload.contexto)
     agregados: dict[tuple[str, str], dict] = {}
     total_despesas = Decimal("0")
 
     for transacao in payload.transacoes:
         if not (periodo.inicio <= transacao.dataLancamento < periodo.fimExclusivo):
+            continue
+        if transacao.dataLancamento >= fim_realizado:
             continue
         if transacao.tipo != "despesa" or transacao.estado != "realizada":
             continue
