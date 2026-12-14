@@ -4,13 +4,13 @@ from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.categorias import calcular_despesas_por_categoria
 
 
-def payload_com(transacoes):
+def payload_com(transacoes, tipo_analise='retrospectiva', referencia='2026-02-01T12:00:00.000Z'):
     return PayloadRelatorioAnaliticoSchema.model_validate({
         "versaoContrato": "2.0",
         "contexto": {
             "modalidade": "personalizado",
-            "tipoAnalise": "retrospectiva",
-            "periodoCompleto": True,
+            "tipoAnalise": tipo_analise,
+            "periodoCompleto": tipo_analise == "retrospectiva",
             "granularidade": "mensal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T00:00:00.000Z",
@@ -21,7 +21,7 @@ def payload_com(transacoes):
                 "fimExclusivo": "2026-02-01T00:00:00.000Z",
             },
             "timeZone": "America/Sao_Paulo",
-            "referencia": "2026-02-01T12:00:00.000Z",
+            "referencia": referencia,
         },
         "transacoes": transacoes,
     })
@@ -129,6 +129,17 @@ class TestDespesasPorCategoria(unittest.TestCase):
             [c["percentual"] for c in resultado["categorias"]],
             ["50.00", "50.00"],
         )
+
+    def test_acompanhamento_exclui_despesas_realizadas_apos_referencia(self):
+        resultado = calcular_despesas_por_categoria(payload_com([
+            transacao("antes", valor="25.00", categoria="Moradia",
+                      data="2026-01-15T11:00:00.000Z"),
+            transacao("depois", valor="75.00", categoria="Lazer",
+                      data="2026-01-20T12:00:00.000Z"),
+        ], tipo_analise="acompanhamento", referencia="2026-01-15T12:00:00.000Z"))
+
+        self.assertEqual(resultado["totalDespesasRealizadas"], "25.00")
+        self.assertEqual([c["categoria"] for c in resultado["categorias"]], ["Moradia"])
 
     def test_lista_vazia_retorna_estrutura_zerada(self):
         resultado = calcular_despesas_por_categoria(payload_com([]))
