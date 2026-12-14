@@ -4,13 +4,13 @@ from app.schemas.relatorio_analitico import PayloadRelatorioAnaliticoSchema
 from app.services.relatorio.resumo import calcular_resumo_financeiro
 
 
-def payload_com(transacoes):
+def payload_com(transacoes, tipo_analise='retrospectiva', referencia='2026-02-01T12:00:00.000Z'):
     return PayloadRelatorioAnaliticoSchema.model_validate({
         "versaoContrato": "2.0",
         "contexto": {
             "modalidade": "personalizado",
-            "tipoAnalise": "retrospectiva",
-            "periodoCompleto": True,
+            "tipoAnalise": tipo_analise,
+            "periodoCompleto": tipo_analise == "retrospectiva",
             "granularidade": "mensal",
             "periodoSolicitado": {
                 "inicio": "2026-01-01T00:00:00.000Z",
@@ -21,7 +21,7 @@ def payload_com(transacoes):
                 "fimExclusivo": "2026-02-01T00:00:00.000Z",
             },
             "timeZone": "America/Sao_Paulo",
-            "referencia": "2026-02-01T12:00:00.000Z",
+            "referencia": referencia,
         },
         "transacoes": transacoes,
     })
@@ -127,6 +127,18 @@ class TestResumoFinanceiro(unittest.TestCase):
         self.assertEqual(resultado["projecoes"]["despesas"], "80.00")
         self.assertEqual(resultado["receitasNaoRealizadas"]["valor"], "90.00")
         self.assertEqual(resultado["quantidadeTransacoesForaPeriodo"], 0)
+
+    def test_acompanhamento_limita_realizadas_mas_preserva_futuras_no_periodo(self):
+        resultado = calcular_resumo_financeiro(payload_com([
+            transacao("r-antes", "receita", "100.00", "realizada", "2026-01-15T11:00:00.000Z"),
+            transacao("r-depois", "receita", "900.00", "realizada", "2026-01-20T12:00:00.000Z"),
+            transacao("f-depois", "despesa", "80.00", "futura", "2026-01-20T12:00:00.000Z"),
+            transacao("p-depois", "receita", "50.00", "projecao", "2026-01-21T12:00:00.000Z"),
+        ], tipo_analise="acompanhamento", referencia="2026-01-15T12:00:00.000Z"))
+
+        self.assertEqual(resultado["realizado"]["receitas"], "100.00")
+        self.assertEqual(resultado["futuro"]["despesas"], "80.00")
+        self.assertEqual(resultado["projecoes"]["receitas"], "50.00")
 
     def test_lista_vazia_retorna_totais_zerados(self):
         resultado = calcular_resumo_financeiro(payload_com([]))
