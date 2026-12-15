@@ -240,7 +240,7 @@ export async function getTransacoesFuturasPeriodo(
   });
 
   for (const ag of projecoes) {
-    if (ag.numeroParcela !== null) {
+    if (ag.numeroParcela != null) {
       const valorTotal = ag.Transacao.valorTotalParcelamento;
       const quantidade = ag.Transacao.quantidadeParcelas;
 
