@@ -733,7 +733,7 @@ export default {
             },
           });
 
-          if (agendamento.numeroParcela !== null) {
+          if (agendamento.numeroParcela != null) {
             const valorTotalParcelamento =
               agendamentoAtualizado.Transacao.valorTotalParcelamento;
             const quantidadeParcelas =
