@@ -227,14 +227,17 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
   }, [dataLancamento, conta, tipo]);
 
   useEffect(() => {
-    if (dataPagarAte && numParcelas > 1) {
-      const dataPrimeiraParcela = new Date(dataLancamento);
-      const dataUltima = adicionarMesesMantendoDia(dataPrimeiraParcela, numParcelas - 1);
-      setUltimaDataParcela(dataUltima);
+    if (dataLancamento && numParcelas > 1) {
+      const dataInicial = new Date(dataLancamento);
+      if (!Number.isNaN(dataInicial.getTime())) {
+        setUltimaDataParcela(
+          adicionarMesesMantendoDia(dataInicial, numParcelas - 1),
+        );
+      }
     } else {
       setUltimaDataParcela(undefined);
     }
-  }, [dataPagarAte, numParcelas]);
+  }, [dataLancamento, numParcelas]);
 
   // Função para adicionar meses mantendo o dia
   function adicionarMesesMantendoDia(data: Date, meses: number): Date {
@@ -270,6 +273,13 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
   ]
 
   const quantParcelas = Array.from({ length: 23 }, (_, i) => i + 2)
+
+  function calcularValorParcelaPreview(numero: number, quantidade: number): number {
+    const totalCentavos = Math.round(valor * 100);
+    const valorBase = Math.floor(totalCentavos / quantidade);
+    const residuo = totalCentavos % quantidade;
+    return (valorBase + (numero === quantidade ? residuo : 0)) / 100;
+  }
 
   const contaSelect = contas.find(c => c.id === conta)
   const ehCartaoSelecionado = contaSelect?.ehCartao;
@@ -667,7 +677,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                                 "pt-BR", {
                                                 style: "currency",
                                                 currency: "BRL",
-                                              }).format(valor / numP)}` : ""}</Option>
+                                              }).format(calcularValorParcelaPreview(1, numP))}` : ""}</Option>
                                             ))}
                                       </Select>
                                     </div>
@@ -711,7 +721,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                         })}
                                       </div>
                                       <div className="font-bold">
-                                        R$ {(valor / numParcelas).toFixed(2)}
+                                        R$ {calcularValorParcelaPreview(1, numParcelas).toFixed(2)}
                                       </div>
                                     </div>
 
@@ -746,7 +756,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                             {dataFormatada}
                                           </div>
                                           <div className="font-bold">
-                                            R$ {(valor / numParcelas).toFixed(2)}
+                                            R$ {calcularValorParcelaPreview(parcelaNumero, numParcelas).toFixed(2)}
                                           </div>
                                         </div>
                                       );
