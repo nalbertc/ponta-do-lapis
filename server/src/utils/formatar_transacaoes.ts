@@ -233,7 +233,7 @@ export async function getTransacoesPeriodo(
   });
 
   for (const ag of projecoes) {
-    if (ag.numeroParcela != null) {
+    if (typeof ag.numeroParcela === "number") {
       const valorTotal = ag.Transacao.valorTotalParcelamento;
       const quantidade = ag.Transacao.quantidadeParcelas;
 
