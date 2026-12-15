@@ -69,7 +69,10 @@ test("consulta transações futuras com início inclusivo e fim exclusivo", asyn
     where: {
       Transacao: { usuarioId: "usuario-1" },
       ativa: true,
-      repetirAte: { gte: dataInicio },
+      OR: [
+        { repetirAte: { gte: dataInicio } },
+        { numeroParcela: { not: null } },
+      ],
       proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
     },
