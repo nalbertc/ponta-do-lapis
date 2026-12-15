@@ -44,6 +44,8 @@ model Transacao {
   tipo      TipoTransacao
   valor       Decimal
   valorCompra Decimal?
+  valorTotalParcelamento Decimal?
+  quantidadeParcelas Int?
   descricao   String
   pago      Boolean
 
@@ -77,6 +79,7 @@ model Agendamento {
   frequencia      Repeticao
   proximaExecucao DateTime
   valor           Decimal
+  numeroParcela   Int?
   repetirAte      DateTime?
   ativa           Boolean   @default(true)
 
