@@ -41,3 +41,21 @@ test("sinaliza inconsistência quando parcelas pagas excedem o total original", 
   ]);
   assert.equal(resultado, null);
 });
+
+
+test("desconta também a parcela inicial quando a transação principal já foi paga", () => {
+  const resultado = calcularRestauracaoLimiteCartao(decimal("100.00"), [
+    decimal("33.33"),
+    decimal("33.33"),
+  ]);
+  assert.equal(resultado?.toFixed(2), "33.34");
+});
+
+test("não restaura novamente a parcela inicial quando todas foram pagas", () => {
+  const resultado = calcularRestauracaoLimiteCartao(decimal("100.00"), [
+    decimal("33.33"),
+    decimal("33.33"),
+    decimal("33.34"),
+  ]);
+  assert.equal(resultado?.toFixed(2), "0.00");
+});
