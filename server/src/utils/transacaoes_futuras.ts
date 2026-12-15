@@ -9,6 +9,7 @@ import {
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { prisma } from "../database";
 import { calcularProximaExecucaoAgendamento } from "./calcularProximaExecucao";
+import { calcularParcelaSeguinte } from "./calcularParcelaSeguinte";
 
 export interface ITransacaoFormatada {
   id: string;
@@ -119,16 +120,18 @@ export async function getTransacoesFuturasPeriodo(
   });
 
   transacoes.map((t) => {
-    let quantParcelas = 0;
-    if (t.Agendamentos.length > 0) {
-      if (t.Agendamentos[0].repetirAte) {
-        quantParcelas = calcularNumeroParcela(
-          t.Agendamentos[0].id,
-          t.Agendamentos[0].repetirAte,
-          t.dataLancamento,
-          t.Agendamentos[0].frequencia
-        );
-      }
+    let quantParcelas = t.quantidadeParcelas ?? 0;
+    if (
+      quantParcelas === 0 &&
+      t.Agendamentos.length > 0 &&
+      t.Agendamentos[0].repetirAte
+    ) {
+      quantParcelas = calcularNumeroParcela(
+        t.Agendamentos[0].id,
+        t.Agendamentos[0].repetirAte,
+        t.dataLancamento,
+        t.Agendamentos[0].frequencia
+      );
     }
 
     resultado.push({
@@ -136,7 +139,7 @@ export async function getTransacoesFuturasPeriodo(
       descricao:
         t.Agendamentos.length > 0
           ? `${t.descricao} 1${
-              t.Agendamentos[0].repetirAte ? "/" + quantParcelas : "x"
+              quantParcelas > 0 ? "/" + quantParcelas : "x"
             }`
           : t.descricao,
       tipo: t.tipo,
@@ -176,16 +179,18 @@ export async function getTransacoesFuturasPeriodo(
 
   agendamentos.map((ag) => {
     const primeiraParcela = ag.Transacao.dataLancamento;
-    const numeroParcela = calcularNumeroParcela(
-      ag.id,
-      ag.proximaExecucao,
-      primeiraParcela,
-      ag.frequencia
-    );
+    const numeroParcela =
+      ag.numeroParcela ??
+      calcularNumeroParcela(
+        ag.id,
+        ag.proximaExecucao,
+        primeiraParcela,
+        ag.frequencia
+      );
 
-    let quantParcelas: number = 0;
+    let quantParcelas: number = ag.Transacao.quantidadeParcelas ?? 0;
 
-    if (ag.repetirAte) {
+    if (quantParcelas === 0 && ag.repetirAte) {
       quantParcelas = calcularNumeroParcela(
         ag.id,
         ag.repetirAte,
@@ -197,10 +202,10 @@ export async function getTransacoesFuturasPeriodo(
     resultado.push({
       id: ag.id,
       descricao: `${ag.Transacao.descricao} ${numeroParcela}${
-        ag.repetirAte ? "/" + quantParcelas : "x"
+        quantParcelas > 0 ? "/" + quantParcelas : "x"
       }`,
       tipo: ag.Transacao.tipo,
-      valor: Number(ag.Transacao.valor),
+      valor: Number(ag.valor),
       pago: ag.pago,
       ativa: ag.ativa,
       categoriaId: ag.Transacao.Categoria?.id!,
@@ -222,7 +227,10 @@ export async function getTransacoesFuturasPeriodo(
     where: {
       Transacao: { usuarioId },
       ativa: true,
-      repetirAte: { gte: dataInicio },
+      OR: [
+        { repetirAte: { gte: dataInicio } },
+        { numeroParcela: { not: null } },
+      ],
       proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
     },
@@ -232,7 +240,62 @@ export async function getTransacoesFuturasPeriodo(
   });
 
   for (const ag of projecoes) {
-    // 🔥 começa DEPOIS da próxima execução real
+    if (ag.numeroParcela !== null) {
+      const valorTotal = ag.Transacao.valorTotalParcelamento;
+      const quantidade = ag.Transacao.quantidadeParcelas;
+
+      if (!valorTotal || quantidade === null) {
+        throw new Error("Metadados do parcelamento incompletos nas projeções");
+      }
+
+      let parcelaSeguinte = calcularParcelaSeguinte(
+        ag.Transacao.dataLancamento,
+        valorTotal,
+        quantidade,
+        ag.numeroParcela,
+      );
+
+      while (
+        parcelaSeguinte &&
+        parcelaSeguinte.dataExecucao < dataFim!
+      ) {
+        if (parcelaSeguinte.dataExecucao >= dataInicio!) {
+          const pagarAte = calcularDataPagamentoSimples(
+            new Date(parcelaSeguinte.dataExecucao),
+            ag.Transacao.Conta,
+            timeZone,
+          );
+
+          resultado.push({
+            id: `proj-${ag.id}-${parcelaSeguinte.dataExecucao.getTime()}`,
+            descricao: `${ag.Transacao.descricao} ${parcelaSeguinte.numeroParcela}/${quantidade}`,
+            tipo: ag.Transacao.tipo,
+            valor: Number(parcelaSeguinte.valor),
+            pago: false,
+            usuarioId,
+            categoria: ag.Transacao.Categoria?.nome!,
+            categoriaId: ag.Transacao.Categoria?.id!,
+            dataLancamento: new Date(parcelaSeguinte.dataExecucao),
+            pagarAte,
+            contaId: ag.Transacao.contaId,
+            frequencia: ag.frequencia,
+            transacaoOrigem: ag.id,
+            origem: "projecao",
+          });
+        }
+
+        parcelaSeguinte = calcularParcelaSeguinte(
+          ag.Transacao.dataLancamento,
+          valorTotal,
+          quantidade,
+          parcelaSeguinte.numeroParcela,
+        );
+      }
+
+      continue;
+    }
+
+    // Recorrências comuns preservam o avanço iterativo atual.
     let dataExecucao = calcularProximaExecucaoAgendamento(
       ag.frequencia,
       new Date(ag.proximaExecucao)
