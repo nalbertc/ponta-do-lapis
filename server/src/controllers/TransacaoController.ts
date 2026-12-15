@@ -954,9 +954,12 @@ export default {
           ehDespesaCartao && valorCompraCartao !== null
             ? calcularRestauracaoLimiteCartao(
                 valorCompraCartao,
-                agendamentos
-                  .filter((item) => item.pago)
-                  .map((item) => item.valor),
+                [
+                  ...(transacao.pago ? [transacao.valor] : []),
+                  ...agendamentos
+                    .filter((item) => item.pago)
+                    .map((item) => item.valor),
+                ],
               )
             : null;
 
