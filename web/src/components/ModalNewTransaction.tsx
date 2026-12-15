@@ -175,31 +175,32 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
     const diaFechamento = conta.diaFechaFatura;
     const diaPagamento = conta.diaPagamentoCartao;
 
-    // Determinar data de fechamento
-    let dataFechamento: Date;
-    if (dia <= diaFechamento) {
-      dataFechamento = new Date(ano, mes, diaFechamento);
-    } else {
-      dataFechamento = new Date(ano, mes + 1, diaFechamento);
+    // Cria datas válidas mesmo quando o fechamento ou pagamento cai
+    // em um dia inexistente no mês (por exemplo, dia 31 em fevereiro).
+    function criarDataSegura(anoData: number, mesData: number, diaDesejado: number): Date {
+      const ultimoDiaMes = new Date(anoData, mesData + 1, 0).getDate();
+      return new Date(anoData, mesData, Math.min(diaDesejado, ultimoDiaMes));
     }
 
+    // Determinar data de fechamento
+    const dataFechamento =
+      dia <= diaFechamento
+        ? criarDataSegura(ano, mes, diaFechamento)
+        : criarDataSegura(ano, mes + 1, diaFechamento);
+
     // Determinar data de pagamento
-    let dataPagamentoCalculada: Date;
-    if (diaPagamento > diaFechamento) {
-      // Pagamento no mesmo mês do fechamento
-      dataPagamentoCalculada = new Date(
-        dataFechamento.getFullYear(),
-        dataFechamento.getMonth(),
-        diaPagamento
-      );
-    } else {
-      // Pagamento no mês seguinte
-      dataPagamentoCalculada = new Date(
-        dataFechamento.getFullYear(),
-        dataFechamento.getMonth() + 1,
-        diaPagamento
-      );
-    }
+    const dataPagamentoCalculada =
+      diaPagamento > diaFechamento
+        ? criarDataSegura(
+            dataFechamento.getFullYear(),
+            dataFechamento.getMonth(),
+            diaPagamento,
+          )
+        : criarDataSegura(
+            dataFechamento.getFullYear(),
+            dataFechamento.getMonth() + 1,
+            diaPagamento,
+          );
 
     return formatarParaInputDate(dataPagamentoCalculada);
   }
@@ -726,23 +727,29 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                     </div>
 
                                     {Array.from({ length: numParcelas - 1 }, (_, i) => i + 2).map((parcelaNumero) => {
-                                      const dataPrimeiraParcela = new Date(dataPagarAte + 'T23:59:59.999');
+                                      const dataLancamentoParcela = adicionarMesesMantendoDia(
+                                        new Date(dataLancamento),
+                                        parcelaNumero - 1,
+                                      );
 
-
-                                      const dataParcela = adicionarMesesMantendoDia(dataPrimeiraParcela, parcelaNumero - 1);
-
-
-                                      const lancamento = adicionarMesesMantendoDia(new Date(dataLancamento), parcelaNumero - 1).toLocaleDateString('pt-BR', {
+                                      const lancamento = dataLancamentoParcela.toLocaleDateString('pt-BR', {
                                         day: '2-digit',
                                         month: '2-digit',
                                         year: 'numeric'
                                       });
 
-                                      const dataFormatada = dataParcela.toLocaleDateString('pt-BR', {
-                                        day: '2-digit',
-                                        month: '2-digit',
-                                        year: 'numeric'
-                                      });
+                                      const vencimentoParcela = calcularDataPagamentoSugerida(
+                                        dataLancamentoParcela,
+                                        contaSelect,
+                                      );
+
+                                      const dataFormatada = vencimentoParcela
+                                        ? new Date(`${vencimentoParcela}T12:00:00`).toLocaleDateString('pt-BR', {
+                                            day: '2-digit',
+                                            month: '2-digit',
+                                            year: 'numeric'
+                                          })
+                                        : "—";
 
                                       return (
                                         <div key={parcelaNumero} className="flex justify-between w-full py-2 border-b">
