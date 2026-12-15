@@ -187,8 +187,13 @@ export default {
         return res.status(400).json("O valor deve ser maior que zero");
       }
 
-      if (ehParcelado && (!Number.isInteger(numeroParcelas) || numeroParcelas < 2)) {
-        return res.status(400).json("Um parcelamento deve possuir pelo menos duas parcelas");
+      if (
+        ehParcelado &&
+        (!Number.isInteger(numeroParcelas) || numeroParcelas < 2)
+      ) {
+        return res
+          .status(400)
+          .json("Um parcelamento deve possuir pelo menos duas parcelas");
       }
 
       const valorTotalDecimal = new Prisma.Decimal(valor.toString());
@@ -196,7 +201,10 @@ export default {
 
       if (ehParcelado) {
         try {
-          valoresParcelas = calcularValoresParcelas(valorTotalDecimal, numeroParcelas);
+          valoresParcelas = calcularValoresParcelas(
+            valorTotalDecimal,
+            numeroParcelas,
+          );
         } catch (error) {
           return res.status(400).json(
             error instanceof Error ? error.message : "Parcelamento inválido",
