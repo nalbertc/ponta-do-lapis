@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import { getTransacoesPeriodo, ITransacaoFormatada } from "../src/utils/formatar_transacaoes";
 import {
@@ -634,4 +635,67 @@ test("mantém dias de anos diferentes separados na evolução diária", () => {
     despesas: [100, 200],
     saldoAcumulado: [-100, -200],
   });
+});
+
+
+test("formata projeção parcelada com valor residual e número persistido", async () => {
+  const dataInicio = new Date(2025, 2, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 3, 1, 0, 0, 0);
+  const dataInicial = new Date(2025, 0, 31, 12, 0, 0);
+  const agendamento = {
+    id: "agendamento-parcela-2",
+    frequencia: "MENSAL",
+    proximaExecucao: new Date(2025, 1, 28, 12, 0, 0),
+    repetirAte: new Date(2025, 2, 31, 23, 59, 59, 999),
+    proximoAgendamentoId: null,
+    numeroParcela: 2,
+    valor: new Prisma.Decimal("33.33"),
+    pago: false,
+    ativa: true,
+    Transacao: {
+      id: "transacao-parcelada",
+      descricao: "Compra parcelada",
+      tipo: "despesa",
+      valor: new Prisma.Decimal("33.33"),
+      valorTotalParcelamento: new Prisma.Decimal("100.00"),
+      quantidadeParcelas: 3,
+      dataLancamento: dataInicial,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: { id: "categoria-1", nome: "Compras" },
+      Conta: {
+        ehCartao: false,
+        diaFechaFatura: null,
+        diaPagamentoCartao: null,
+      },
+    },
+  };
+
+  let chamadasAgendamento = 0;
+  const db = {
+    transacao: { findMany: async () => [] },
+    agendamento: {
+      findMany: async () => {
+        chamadasAgendamento += 1;
+        return chamadasAgendamento === 2 ? [agendamento] : [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].descricao, "Compra parcelada 3/3");
+  assert.equal(resultado[0].valor, 33.34);
+  assert.equal(resultado[0].valorDecimal, "33.34");
+  assert.equal(
+    resultado[0].dataLancamento.toISOString(),
+    new Date(2025, 2, 31, 12, 0, 0).toISOString(),
+  );
+  assert.equal(resultado[0].origem, "projecao");
 });
