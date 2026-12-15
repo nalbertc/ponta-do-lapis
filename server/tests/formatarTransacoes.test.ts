@@ -460,7 +460,10 @@ test("gera projeções somente após a próxima execução registrada e até rep
     where: {
       Transacao: { usuarioId: "usuario-1" },
       ativa: true,
-      repetirAte: { gte: dataInicio },
+      OR: [
+        { repetirAte: { gte: dataInicio } },
+        { numeroParcela: { not: null } },
+      ],
       proximaExecucao: { lt: dataFim },
       proximoAgendamentoId: null,
     },
