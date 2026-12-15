@@ -19,6 +19,8 @@ import { getCurrentUser } from "../utils/getUser";
 import { criarFiltroContaDoUsuario } from "../utils/filtroContaDoUsuario";
 import { calcularDataPagamentoSimples } from "../utils/transacaoes_futuras";
 import { calcularRestauracaoLimiteCartao } from "../utils/calcularRestauracaoLimiteCartao";
+import { calcularValoresParcelas } from "../utils/calcularValoresParcelas";
+import { calcularParcelaSeguinte } from "../utils/calcularParcelaSeguinte";
 
 export default {
   async getAllTransactions(req: Request, res: Response) {
@@ -148,13 +150,13 @@ export default {
         frequencia: z
           .enum(Object.values(Repeticao) as [Repeticao, ...Repeticao[]])
           .optional(),
-        valor: z.number(),
+        valor: z.number().finite().positive(),
         descricao: z.string(),
         dataLancamento: z.coerce.date(),
         pagarAte: z.coerce.date().optional(),
         ehParcelado: z.boolean(),
         repetirAte: z.coerce.date().optional(),
-        numeroParcelas: z.number(),
+        numeroParcelas: z.number().int().positive(),
         classificacao: z.nativeEnum(ClassificacaoMovimentacao).optional(),
       });
 
@@ -185,12 +187,24 @@ export default {
         return res.status(400).json("O valor deve ser maior que zero");
       }
 
-      if (
-        ehParcelado &&
-        (!Number.isInteger(numeroParcelas) || numeroParcelas < 1)
-      ) {
-        return res.status(400).json("Número de parcelas inválido");
+      if (ehParcelado && numeroParcelas < 2) {
+        return res.status(400).json("Um parcelamento deve possuir pelo menos duas parcelas");
       }
+
+      const valorTotalDecimal = new Prisma.Decimal(valor.toString());
+      let valoresParcelas: Prisma.Decimal[] | null = null;
+
+      if (ehParcelado) {
+        try {
+          valoresParcelas = calcularValoresParcelas(valorTotalDecimal, numeroParcelas);
+        } catch (error) {
+          return res.status(400).json(
+            error instanceof Error ? error.message : "Parcelamento inválido",
+          );
+        }
+      }
+
+      const valorTransacao = valoresParcelas?.[0] ?? valorTotalDecimal;
 
       const resultado = await prisma.$transaction(async (tx) => {
         const conta = await tx.conta.findFirst({
@@ -226,7 +240,6 @@ export default {
           }
         }
 
-        const valorTransacao = ehParcelado ? valor / numeroParcelas : valor;
         const pagoEfetivo = conta.ehCartao ? false : pago;
 
         // A compra no cartão consome limite mesmo quando a fatura ainda não foi paga.
@@ -236,10 +249,10 @@ export default {
             where: {
               id: conta.id,
               usuarioId: user.id,
-              valor: { gte: valor },
+              valor: { gte: valorTotalDecimal },
             },
             data: {
-              valor: { decrement: valor },
+              valor: { decrement: valorTotalDecimal },
             },
           });
 
@@ -256,9 +269,13 @@ export default {
             dataLancamento,
             pago: pagoEfetivo,
             dataPagamento: pagoEfetivo ? dataLancamento : null,
-            // Guarda o valor total original da compra no cartão, mesmo quando parcelada.
+            // Mantém o total original da compra para cartões e demais parcelamentos.
             valorCompra:
-              conta.ehCartao && tipo === TipoTransacao.despesa ? valor : null,
+              conta.ehCartao && tipo === TipoTransacao.despesa
+                ? valorTotalDecimal
+                : null,
+            valorTotalParcelamento: ehParcelado ? valorTotalDecimal : null,
+            quantidadeParcelas: ehParcelado ? numeroParcelas : null,
             usuarioId: user.id,
             contaId: conta.id,
             categoriaId: categoria.id,
@@ -269,7 +286,45 @@ export default {
           },
         });
 
-        if (frequencia) {
+        if (ehParcelado) {
+          const parcelaSeguinte = calcularParcelaSeguinte(
+            dataLancamento,
+            valorTotalDecimal,
+            numeroParcelas,
+            1,
+          );
+
+          if (parcelaSeguinte) {
+            const repetirAteFimDoDia = repetirAte
+              ? new Date(
+                  Date.UTC(
+                    repetirAte.getUTCFullYear(),
+                    repetirAte.getUTCMonth(),
+                    repetirAte.getUTCDate(),
+                    26,
+                    59,
+                    59,
+                    999,
+                  ),
+                )
+              : null;
+
+            await tx.agendamento.create({
+              data: {
+                transacaoId: novaTransacao.id,
+                valor: parcelaSeguinte.valor,
+                frequencia: Repeticao.MENSAL,
+                repetirAte: repetirAteFimDoDia,
+                proximaExecucao: parcelaSeguinte.dataExecucao,
+                numeroParcela: parcelaSeguinte.numeroParcela,
+                pagarAte: calcularDataPagamentoSimples(
+                  parcelaSeguinte.dataExecucao,
+                  conta,
+                ),
+              },
+            });
+          }
+        } else if (frequencia) {
           const proximaExecucao = await calcularProximaExecucao(
             frequencia,
             dataLancamento,
@@ -677,6 +732,65 @@ export default {
               agendamentoAnteriorId: agendamento.id,
             },
           });
+
+          if (agendamento.numeroParcela !== null) {
+            const valorTotalParcelamento =
+              agendamentoAtualizado.Transacao.valorTotalParcelamento;
+            const quantidadeParcelas =
+              agendamentoAtualizado.Transacao.quantidadeParcelas;
+
+            if (
+              !valorTotalParcelamento ||
+              quantidadeParcelas === null
+            ) {
+              throw new Error("Metadados do parcelamento incompletos");
+            }
+
+            const parcelaSeguinte = calcularParcelaSeguinte(
+              agendamentoAtualizado.Transacao.dataLancamento,
+              valorTotalParcelamento,
+              quantidadeParcelas,
+              agendamento.numeroParcela,
+            );
+
+            if (agendamentoComSucessor || !parcelaSeguinte) {
+              return {
+                status: "sem_novo_sucessor" as const,
+                agendamento: agendamentoAtualizado,
+              };
+            }
+
+            if (!pago) {
+              return {
+                status: "atualizado" as const,
+                agendamento: agendamentoAtualizado,
+              };
+            }
+
+            const proximoAgendamento = await tx.agendamento.create({
+              data: {
+                proximaExecucao: parcelaSeguinte.dataExecucao,
+                ativa: true,
+                valor: parcelaSeguinte.valor,
+                numeroParcela: parcelaSeguinte.numeroParcela,
+                frequencia: agendamento.frequencia,
+                transacaoId: agendamento.transacaoId,
+                repetirAte: agendamento.repetirAte,
+                agendamentoAnteriorId: agendamento.id,
+                pagarAte: calcularDataPagamentoSimples(
+                  parcelaSeguinte.dataExecucao,
+                  conta,
+                ),
+              },
+            });
+
+            await tx.agendamento.update({
+              where: { id: agendamento.id },
+              data: { proximoAgendamentoId: proximoAgendamento.id },
+            });
+
+            return { status: "sucessor_criado" as const };
+          }
 
           const novaDataExecucao = calcularProximaExecucaoAgendamento(
             agendamento.frequencia,
