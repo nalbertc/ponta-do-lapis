@@ -150,13 +150,13 @@ export default {
         frequencia: z
           .enum(Object.values(Repeticao) as [Repeticao, ...Repeticao[]])
           .optional(),
-        valor: z.number().finite().positive(),
+        valor: z.number(),
         descricao: z.string(),
         dataLancamento: z.coerce.date(),
         pagarAte: z.coerce.date().optional(),
         ehParcelado: z.boolean(),
         repetirAte: z.coerce.date().optional(),
-        numeroParcelas: z.number().int().positive(),
+        numeroParcelas: z.number(),
         classificacao: z.nativeEnum(ClassificacaoMovimentacao).optional(),
       });
 
@@ -187,7 +187,7 @@ export default {
         return res.status(400).json("O valor deve ser maior que zero");
       }
 
-      if (ehParcelado && numeroParcelas < 2) {
+      if (ehParcelado && (!Number.isInteger(numeroParcelas) || numeroParcelas < 2)) {
         return res.status(400).json("Um parcelamento deve possuir pelo menos duas parcelas");
       }
 
