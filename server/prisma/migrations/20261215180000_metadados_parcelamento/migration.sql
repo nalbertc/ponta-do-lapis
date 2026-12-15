@@ -10,7 +10,12 @@ ADD CONSTRAINT "transacao_parcelamento_valido"
 CHECK (
   ("valorTotalParcelamento" IS NULL AND "quantidadeParcelas" IS NULL)
   OR
-  ("valorTotalParcelamento" > 0 AND "quantidadeParcelas" >= 2)
+  (
+    "valorTotalParcelamento" IS NOT NULL
+    AND "quantidadeParcelas" IS NOT NULL
+    AND "valorTotalParcelamento" > 0
+    AND "quantidadeParcelas" >= 2
+  )
 );
 
 ALTER TABLE "agendamento"
