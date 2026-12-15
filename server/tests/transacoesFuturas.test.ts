@@ -218,3 +218,59 @@ test("projeta a última parcela com valor residual e data ancorada na compra", a
   );
   assert.equal(resultado[0].origem, "projecao");
 });
+
+
+test("retorna o valor próprio da última parcela agendada", async () => {
+  const dataInicio = new Date(2025, 2, 1, 0, 0, 0);
+  const dataFim = new Date(2025, 3, 1, 0, 0, 0);
+  const agendamento = {
+    id: "agendamento-parcela-3",
+    frequencia: "MENSAL",
+    proximaExecucao: new Date(2025, 2, 31, 12, 0, 0),
+    numeroParcela: 3,
+    valor: new Prisma.Decimal("33.34"),
+    repetirAte: new Date(2025, 2, 31, 23, 59, 59, 999),
+    pago: false,
+    ativa: true,
+    Transacao: {
+      id: "transacao-parcelada",
+      descricao: "Compra parcelada",
+      tipo: "despesa",
+      valor: new Prisma.Decimal("33.33"),
+      quantidadeParcelas: 3,
+      dataLancamento: new Date(2025, 0, 31, 12, 0, 0),
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      Categoria: { id: "categoria-1", nome: "Compras" },
+      Conta: {
+        ehCartao: false,
+        diaFechaFatura: null,
+        diaPagamentoCartao: null,
+      },
+    },
+  };
+
+  let chamadasAgendamento = 0;
+  const db = {
+    transacao: { findMany: async () => [] },
+    agendamento: {
+      findMany: async () => {
+        chamadasAgendamento += 1;
+        return chamadasAgendamento === 1 ? [agendamento] : [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesFuturasPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    "UTC",
+    db,
+  );
+
+  assert.equal(resultado.length, 1);
+  assert.equal(resultado[0].descricao, "Compra parcelada 3/3");
+  assert.equal(resultado[0].valor, 33.34);
+  assert.equal(resultado[0].origem, "agendamento");
+});
