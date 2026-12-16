@@ -10,6 +10,7 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { prisma } from "../database";
 import { calcularProximaExecucaoAgendamento } from "./calcularProximaExecucao";
 import { calcularParcelaSeguinte } from "./calcularParcelaSeguinte";
+import { FUSO_PARCELAMENTO } from "./datasParcelamento";
 
 export interface ITransacaoFormatada {
   id: string;
@@ -72,23 +73,38 @@ export async function getTransacoesFuturasPeriodo(
         return Math.floor(dias / 14) + 1;
 
       case "MENSAL":
-        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(
+          toZonedTime(dataExecucao, FUSO_PARCELAMENTO),
+          toZonedTime(dataPrimeiraParcela, FUSO_PARCELAMENTO),
+        );
         return diferenca + 1;
 
       case "BIMESTRAL":
-        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(
+          toZonedTime(dataExecucao, FUSO_PARCELAMENTO),
+          toZonedTime(dataPrimeiraParcela, FUSO_PARCELAMENTO),
+        );
         return Math.floor(diferenca / 2) + 1;
 
       case "TRIMESTRAL":
-        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(
+          toZonedTime(dataExecucao, FUSO_PARCELAMENTO),
+          toZonedTime(dataPrimeiraParcela, FUSO_PARCELAMENTO),
+        );
         return Math.floor(diferenca / 3) + 1;
 
       case "SEMESTRAL":
-        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(
+          toZonedTime(dataExecucao, FUSO_PARCELAMENTO),
+          toZonedTime(dataPrimeiraParcela, FUSO_PARCELAMENTO),
+        );
         return Math.floor(diferenca / 6) + 1;
 
       case "ANUAL":
-        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(
+          toZonedTime(dataExecucao, FUSO_PARCELAMENTO),
+          toZonedTime(dataPrimeiraParcela, FUSO_PARCELAMENTO),
+        );
         return Math.floor(diferenca / 12) + 1;
 
       default:
