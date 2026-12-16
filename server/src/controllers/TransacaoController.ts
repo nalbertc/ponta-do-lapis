@@ -21,6 +21,7 @@ import { calcularDataPagamentoSimples } from "../utils/transacaoes_futuras";
 import { calcularRestauracaoLimiteCartao } from "../utils/calcularRestauracaoLimiteCartao";
 import { calcularValoresParcelas } from "../utils/calcularValoresParcelas";
 import { calcularParcelaSeguinte } from "../utils/calcularParcelaSeguinte";
+import { fimDoDiaNoFuso } from "../utils/datasParcelamento";
 
 export default {
   async getAllTransactions(req: Request, res: Response) {
@@ -304,17 +305,7 @@ export default {
 
           if (parcelaSeguinte) {
             const repetirAteFimDoDia = repetirAte
-              ? new Date(
-                  Date.UTC(
-                    repetirAte.getUTCFullYear(),
-                    repetirAte.getUTCMonth(),
-                    repetirAte.getUTCDate(),
-                    26,
-                    59,
-                    59,
-                    999,
-                  ),
-                )
+              ? fimDoDiaNoFuso(repetirAte)
               : null;
 
             await tx.agendamento.create({
