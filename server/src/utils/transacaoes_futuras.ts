@@ -2,7 +2,6 @@ import { Conta, TipoTransacao } from "@prisma/client";
 import {
   differenceInCalendarMonths,
   differenceInDays,
-  differenceInMonths,
   differenceInWeeks,
   startOfYear,
 } from "date-fns";
