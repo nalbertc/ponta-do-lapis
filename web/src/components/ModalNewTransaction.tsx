@@ -113,7 +113,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
           tipo,
           valor,
           descricao,
-          dataLancamento: new Date(dataLancamento.replace(" ", "T")),
+          dataLancamento: fromZonedTime(dataLancamento, FUSO_PARCELAMENTO),
           pago: isPaid,
           pagarAte: isPaid ? undefined : dataPagarAte === "" ? undefined : dataPagarAte,
           ehParcelado: parcela,
@@ -715,7 +715,8 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                         })}
                                       </div>
                                       <div className="text-gray-600">
-                                        {new Date(dataPagarAte + 'T23:59:59.999').toLocaleDateString('pt-BR', {
+                                        {new Date(`${dataPagarAte}T12:00:00.000Z`).toLocaleDateString('pt-BR', {
+                                          timeZone: FUSO_PARCELAMENTO,
                                           day: '2-digit',
                                           month: '2-digit',
                                           year: 'numeric'
