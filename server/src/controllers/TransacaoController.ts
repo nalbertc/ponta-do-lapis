@@ -332,17 +332,7 @@ export default {
 
           if (proximaExecucao) {
             const repetirAteFimDoDia = repetirAte
-              ? new Date(
-                  Date.UTC(
-                    repetirAte.getUTCFullYear(),
-                    repetirAte.getUTCMonth(),
-                    repetirAte.getUTCDate(),
-                    26,
-                    59,
-                    59,
-                    999,
-                  ),
-                )
+              ? fimDoDiaNoFuso(repetirAte)
               : null;
 
             await tx.agendamento.create({
