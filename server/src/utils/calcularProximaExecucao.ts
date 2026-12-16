@@ -29,19 +29,19 @@ export async function calcularProximaExecucao(
       proximaExecucao = addDays(proximaExecucao, 14);
       break;
     case "MENSAL":
-      proximaExecucao = addMonths(proximaExecucao, 1);
+      proximaExecucao = calcularDataParcelaNoFuso(dataLancamento, 1);
       break;
     case "BIMESTRAL":
-      proximaExecucao = addMonths(proximaExecucao, 2);
+      proximaExecucao = calcularDataParcelaNoFuso(dataLancamento, 2);
       break;
     case "TRIMESTRAL":
-      proximaExecucao = addQuarters(proximaExecucao, 1);
+      proximaExecucao = calcularDataParcelaNoFuso(dataLancamento, 3);
       break;
     case "SEMESTRAL":
-      proximaExecucao = addMonths(proximaExecucao, 6);
+      proximaExecucao = calcularDataParcelaNoFuso(dataLancamento, 6);
       break;
     case "ANUAL":
-      proximaExecucao = addYears(proximaExecucao, 1);
+      proximaExecucao = calcularDataParcelaNoFuso(dataLancamento, 12);
       break;
     default:
       throw new Error("Frequência não suportada.");
