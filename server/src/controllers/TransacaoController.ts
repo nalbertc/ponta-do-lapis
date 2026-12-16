@@ -794,6 +794,7 @@ export default {
           const novaDataExecucao = calcularProximaExecucaoAgendamento(
             agendamento.frequencia,
             agendamento.proximaExecucao,
+            agendamentoAtualizado.Transacao.dataLancamento,
           );
 
           if (
