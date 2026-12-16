@@ -1,5 +1,6 @@
 import { Repeticao } from "@prisma/client";
 import {
+  differenceInCalendarMonths,
   addDays,
   addMonths,
   addQuarters,
@@ -7,6 +8,8 @@ import {
   addYears,
   isBefore,
 } from "date-fns";
+import { calcularDataParcelaNoFuso, FUSO_PARCELAMENTO } from "./datasParcelamento";
+import { toZonedTime } from "date-fns-tz";
 
 export async function calcularProximaExecucao(
   frequencia: string,
@@ -54,8 +57,41 @@ export async function calcularProximaExecucao(
 
 export function calcularProximaExecucaoAgendamento(
   frequencia: Repeticao,
-  dataAtual: Date
+  dataAtual: Date,
+  dataInicial?: Date,
 ): Date {
+  const intervaloMeses: Partial<Record<Repeticao, number>> = {
+    MENSAL: 1,
+    BIMESTRAL: 2,
+    TRIMESTRAL: 3,
+    SEMESTRAL: 6,
+    ANUAL: 12,
+  };
+
+  const intervalo = intervaloMeses[frequencia];
+  if (intervalo && dataInicial) {
+    if (
+      Number.isNaN(dataAtual.getTime()) ||
+      Number.isNaN(dataInicial.getTime()) ||
+      dataAtual < dataInicial
+    ) {
+      throw new Error("Datas da recorrência inválidas");
+    }
+
+    // A diferença é calculada no calendário de São Paulo. A próxima ocorrência
+    // é sempre derivada da data original, evitando perder o dia 29, 30 ou 31
+    // após um mês que não possui esse dia.
+    const mesesDecorridos = differenceInCalendarMonths(
+      toZonedTime(dataAtual, FUSO_PARCELAMENTO),
+      toZonedTime(dataInicial, FUSO_PARCELAMENTO),
+    );
+
+    return calcularDataParcelaNoFuso(
+      dataInicial,
+      mesesDecorridos + intervalo,
+    );
+  }
+
   switch (frequencia) {
     case "DIARIA":
       return addDays(dataAtual, 1);
