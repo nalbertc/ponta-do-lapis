@@ -749,3 +749,159 @@ test("usa o valor próprio do agendamento, não o valor da primeira parcela", as
   assert.equal(resultado[0].valor, 33.34);
   assert.equal(resultado[0].valorDecimal, "33.34");
 });
+
+
+test("concilia transação inicial, recorrência paga, próxima ocorrência e projeção sem duplicidade", async () => {
+  const dataInicio = new Date("2025-01-01T00:00:00.000Z");
+  const dataFim = new Date("2025-05-01T00:00:00.000Z");
+  const referencia = new Date("2025-02-15T12:00:00.000Z");
+  const primeiraExecucao = new Date("2025-01-01T12:00:00.000Z");
+  const execucaoPaga = new Date("2025-02-01T12:00:00.000Z");
+  const proximaExecucao = new Date("2025-03-01T12:00:00.000Z");
+  const repetirAte = new Date("2025-04-30T23:59:59.999Z");
+
+  const transacaoBase = {
+    id: "transacao-recorrente",
+    descricao: "Despesa mensal",
+    tipo: "despesa",
+    valor: new Prisma.Decimal("100.00"),
+    dataLancamento: primeiraExecucao,
+    usuarioId: "usuario-1",
+    contaId: "conta-1",
+    Categoria: { id: "categoria-1", nome: "Moradia" },
+    Conta: {
+      ehCartao: false,
+      diaFechaFatura: null,
+      diaPagamentoCartao: null,
+    },
+  };
+
+  const transacaoInicial = {
+    ...transacaoBase,
+    pago: true,
+    pagarAte: null,
+    contaDestinoId: null,
+    Agendamentos: [],
+  };
+
+  const agendamentoPago = {
+    id: "agendamento-pago",
+    frequencia: "MENSAL",
+    proximaExecucao: execucaoPaga,
+    repetirAte,
+    proximoAgendamentoId: "agendamento-atual",
+    ativa: true,
+    valor: new Prisma.Decimal("50.00"),
+    pago: true,
+    pagarAte: null,
+    numeroParcela: null,
+    Transacao: transacaoBase,
+  };
+
+  const agendamentoAtual = {
+    id: "agendamento-atual",
+    frequencia: "MENSAL",
+    proximaExecucao,
+    repetirAte,
+    proximoAgendamentoId: null,
+    ativa: true,
+    valor: new Prisma.Decimal("50.00"),
+    pago: false,
+    pagarAte: null,
+    numeroParcela: null,
+    Transacao: transacaoBase,
+  };
+
+  let chamadasAgendamento = 0;
+  const db = {
+    transacao: {
+      findMany: async () => [transacaoInicial],
+    },
+    agendamento: {
+      findMany: async () => {
+        chamadasAgendamento += 1;
+        return chamadasAgendamento === 1
+          ? [agendamentoPago, agendamentoAtual]
+          : [agendamentoAtual];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const ocorrencias = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+  );
+
+  assert.deepEqual(
+    ocorrencias.map(({ id, origem, dataLancamento }) => ({
+      id,
+      origem,
+      dataLancamento,
+    })),
+    [
+      {
+        id: "transacao-recorrente",
+        origem: "transacao",
+        dataLancamento: primeiraExecucao,
+      },
+      {
+        id: "agendamento-pago",
+        origem: "agendamento",
+        dataLancamento: execucaoPaga,
+      },
+      {
+        id: "agendamento-atual",
+        origem: "agendamento",
+        dataLancamento: proximaExecucao,
+      },
+      {
+        id: `proj-agendamento-atual-${new Date("2025-04-01T12:00:00.000Z").getTime()}`,
+        origem: "projecao",
+        dataLancamento: new Date("2025-04-01T12:00:00.000Z"),
+      },
+    ],
+  );
+
+  assert.equal(
+    new Set(ocorrencias.map(({ id }) => id)).size,
+    ocorrencias.length,
+    "cada ocorrência deve ter identificador distinto",
+  );
+
+  const totais = calcularValorTransacoes(
+    ocorrencias,
+    referencia,
+    "UTC",
+  );
+
+  assert.equal(totais.valorDespesas, 150);
+  assert.equal(totais.valorDespesasFuturas, 100);
+  assert.equal(totais.balanco, -150);
+  assert.equal(totais.projecao, -250);
+
+  const obrigacoes = resumirObrigacoes(
+    ocorrencias.map((item) => ({
+      id: item.id,
+      tipo: item.tipo,
+      valor: item.valor,
+      pago: item.pago,
+      ativa: item.ativa,
+      dataLancamento: item.dataLancamento,
+      pagarAte: item.pagarAte,
+      origem: item.origem,
+    })),
+    referencia,
+    "UTC",
+  );
+
+  assert.deepEqual(obrigacoes.totalAberto, {
+    quantidade: 1,
+    valor: 50,
+  });
+  assert.deepEqual(
+    obrigacoes.itens.map(({ id, origem }) => ({ id, origem })),
+    [{ id: "agendamento-atual", origem: "agendamento" }],
+  );
+});
