@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import {
   getResumoObrigacoesUsuario,
@@ -162,4 +163,57 @@ test("consulta transações e apenas agendamentos ativos não pagos", async () =
     },
   });
   assert.deepEqual(resultado.totalAberto, { quantidade: 0, valor: 0 });
+});
+
+
+test("contabiliza separadamente a transação inicial não paga e a próxima recorrência", async () => {
+  const dataInicial = new Date("2025-01-31T12:00:00.000Z");
+  const proximaExecucao = new Date("2025-02-28T12:00:00.000Z");
+  const db = {
+    transacao: {
+      findMany: async () => [
+        {
+          id: "transacao-inicial",
+          descricao: "Aluguel",
+          tipo: "despesa",
+          valor: new Prisma.Decimal("100.00"),
+          pago: false,
+          dataLancamento: dataInicial,
+          pagarAte: null,
+        },
+      ],
+    },
+    agendamento: {
+      findMany: async () => [
+        {
+          id: "agendamento-proximo",
+          valor: new Prisma.Decimal("100.00"),
+          pago: false,
+          ativa: true,
+          proximaExecucao,
+          pagarAte: null,
+          Transacao: { descricao: "Aluguel" },
+        },
+      ],
+    },
+  } as unknown as PrismaClient;
+
+  const resumo = await getResumoObrigacoesUsuario(
+    "usuario-1",
+    "UTC",
+    new Date("2025-02-15T12:00:00.000Z"),
+    db,
+  );
+
+  assert.deepEqual(resumo.totalAberto, {
+    quantidade: 2,
+    valor: 200,
+  });
+  assert.deepEqual(
+    resumo.itens.map(({ id, origem }) => ({ id, origem })),
+    [
+      { id: "transacao-inicial", origem: "transacao" },
+      { id: "agendamento-proximo", origem: "agendamento" },
+    ],
+  );
 });
