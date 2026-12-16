@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { addMonths } from "date-fns";
 import { calcularValoresParcelas } from "./calcularValoresParcelas";
+import { calcularDataParcelaNoFuso } from "./datasParcelamento";
 
 export interface ParcelaSeguinte {
   numeroParcela: number;
@@ -42,6 +42,6 @@ export function calcularParcelaSeguinte(
   return {
     numeroParcela,
     valor: valores[numeroParcela - 1],
-    dataExecucao: addMonths(dataInicial, numeroParcela - 1),
+    dataExecucao: calcularDataParcelaNoFuso(dataInicial, numeroParcela - 1),
   };
 }
