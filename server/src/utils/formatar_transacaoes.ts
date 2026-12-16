@@ -292,6 +292,7 @@ export async function getTransacoesPeriodo(
     let dataExecucao = calcularProximaExecucaoAgendamento(
       ag.frequencia,
       new Date(ag.proximaExecucao),
+      ag.Transacao.dataLancamento,
     );
 
     const repetirAte = new Date(ag.repetirAte!);
@@ -340,6 +341,7 @@ export async function getTransacoesPeriodo(
       dataExecucao = calcularProximaExecucaoAgendamento(
         ag.frequencia,
         new Date(dataExecucao),
+        ag.Transacao.dataLancamento,
       );
     }
   }
