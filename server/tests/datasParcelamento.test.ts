@@ -52,13 +52,12 @@ test("converte a data final civil para o último milissegundo em São Paulo", ()
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    fractionalSecondDigits: 3,
     hourCycle: "h23",
   }).formatToParts(fim);
   const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value;
 
   assert.equal(
-    `${valor("year")}-${valor("month")}-${valor("day")} ${valor("hour")}:${valor("minute")}:${valor("second")}.${valor("fractionalSecond")}`,
+    `${valor("year")}-${valor("month")}-${valor("day")} ${valor("hour")}:${valor("minute")}:${valor("second")}.${String(fim.getUTCMilliseconds()).padStart(3, "0")}`,
     "2026-03-10 23:59:59.999",
   );
 });
