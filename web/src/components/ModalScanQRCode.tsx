@@ -1,3 +1,4 @@
+import { toZonedTime } from "date-fns-tz";
 import * as Dialog from "@radix-ui/react-dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Flashlight, FlashlightOff, X } from "lucide-react";
@@ -21,7 +22,7 @@ export function ModalScanQRCode({ trigger, setValor, setDescricao, setDataLancam
   const [flashOn,] = useState(false);
 
   function toDatetimeLocal(value: string) {
-    const date = new Date(value);
+    const date = toZonedTime(new Date(value), "America/Sao_Paulo");
 
     const pad = (n: number) => n.toString().padStart(2, "0");
 
