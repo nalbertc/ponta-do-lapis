@@ -3,6 +3,8 @@ import * as ScrollArea from "@radix-ui/react-scroll-area";
 import * as SelectRadix from "@radix-ui/react-select";
 
 import clsx from "clsx";
+import { addMonths } from "date-fns";
+import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { CheckCircle, ChevronDown, ChevronUp, Repeat, ScanQrCode, TrendingDown, TrendingUp } from "lucide-react";
 import React, { ReactNode, useEffect, useState } from "react";
 import Switch from "react-switch";
@@ -20,6 +22,8 @@ import { Option } from "./Option";
 import { Select } from "./Select";
 import { SeloMovimentacao, TipoSelo } from "./SeloMovimentacao";
 import { Text } from "./Text";
+
+const FUSO_PARCELAMENTO = "America/Sao_Paulo";
 
 interface ModalProps {
   openModal?: boolean
@@ -95,7 +99,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
         await api.post(`/transacoes/transferencia/${conta}/${contaDestino}`, {
           valor,
           descricao,
-          dataLancamento: new Date(dataLancamento.replace(" ", "T")),
+          dataLancamento: fromZonedTime(dataLancamento, FUSO_PARCELAMENTO),
           pago: isPaid
         })
 
@@ -113,7 +117,11 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
           pago: isPaid,
           pagarAte: isPaid ? undefined : dataPagarAte === "" ? undefined : dataPagarAte,
           ehParcelado: parcela,
-          repetirAte: parcela ? ultimaDataParcela : repeat ? selectedDateFim : undefined,
+          repetirAte: parcela
+            ? ultimaDataParcela
+              ? formatarParaInputDate(toZonedTime(ultimaDataParcela, FUSO_PARCELAMENTO))
+              : undefined
+            : repeat ? selectedDateFim : undefined,
           numeroParcelas: parcela ? numParcelas : 1,
           frequencia: parcela ? "MENSAL" : repeat ? selectedFrequencia : undefined,
           classificacao: seloSected
@@ -167,7 +175,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
       return null;
     }
 
-    const dataCompra = new Date(dataLancamento);
+    const dataCompra = toZonedTime(dataLancamento, FUSO_PARCELAMENTO);
     const ano = dataCompra.getFullYear();
     const mes = dataCompra.getMonth();
     const dia = dataCompra.getDate();
@@ -218,7 +226,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
     if (dataLancamento && conta !== "0") {
       const contaSelecionada = contas.find(c => c.id === conta);
       if (contaSelecionada?.ehCartao && tipo === "despesa") {
-        const dataSugerida = calcularDataPagamentoSugerida(new Date(dataLancamento), contaSelecionada);
+        const dataSugerida = calcularDataPagamentoSugerida(fromZonedTime(dataLancamento, FUSO_PARCELAMENTO), contaSelecionada);
         if (dataSugerida) {
           // Só preenche automaticamente se o campo estiver vazio
           setDataPagarAte(dataSugerida);
@@ -229,7 +237,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
 
   useEffect(() => {
     if (dataLancamento && numParcelas > 1) {
-      const dataInicial = new Date(dataLancamento);
+      const dataInicial = fromZonedTime(dataLancamento, FUSO_PARCELAMENTO);
       if (!Number.isNaN(dataInicial.getTime())) {
         setUltimaDataParcela(
           adicionarMesesMantendoDia(dataInicial, numParcelas - 1),
@@ -242,17 +250,8 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
 
   // Função para adicionar meses mantendo o dia
   function adicionarMesesMantendoDia(data: Date, meses: number): Date {
-    const resultado = new Date(data);
-    const diaOriginal = data.getDate();
-
-    resultado.setMonth(resultado.getMonth() + meses);
-
-    // Se o dia mudou (ex: 31 em fevereiro), ajusta para o último dia do mês
-    if (resultado.getDate() !== diaOriginal) {
-      resultado.setDate(0); // Vai para o último dia do mês anterior
-    }
-
-    return resultado;
+    const dataLocal = toZonedTime(data, FUSO_PARCELAMENTO);
+    return fromZonedTime(addMonths(dataLocal, meses), FUSO_PARCELAMENTO);
   }
 
   const data = [
@@ -287,7 +286,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
 
   // Calcular data sugerida para mostrar no placeholder
   const dataSugerida = dataLancamento && contaSelect ?
-    calcularDataPagamentoSugerida(new Date(dataLancamento), contaSelect) : null;
+    calcularDataPagamentoSugerida(fromZonedTime(dataLancamento, FUSO_PARCELAMENTO), contaSelect) : null;
 
   return (
     <Dialog.Root open={open} >
@@ -690,7 +689,7 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                               <div className="flex flex-col gap-1">
                                 <Text className="font-semibold">Prazo de pagamento</Text>
 
-                                {ultimaDataParcela?.toISOString()}
+                                
                                 <div className="flex gap-3">
                                   <input type="date" className="bg-slate-100 dark:bg-backgroundDark h-10 flex-1 rounded-lg px-4 text-black dark:text-white outline-none border dark:border-[#353751] placeholder:text-slate-400" disabled={contas.find(cont => cont.id === conta)?.ehCartao} value={dataPagarAte}
                                     onChange={e => setDataPagarAte(e.target.value)}
@@ -708,7 +707,8 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                         Parcela 1/{numParcelas}
                                       </div>
                                       <div className="text-gray-600">
-                                        {new Date(dataLancamento).toLocaleDateString('pt-BR', {
+                                        {fromZonedTime(dataLancamento, FUSO_PARCELAMENTO).toLocaleDateString('pt-BR', {
+                                          timeZone: FUSO_PARCELAMENTO,
                                           day: '2-digit',
                                           month: '2-digit',
                                           year: 'numeric'
@@ -728,11 +728,12 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
 
                                     {Array.from({ length: numParcelas - 1 }, (_, i) => i + 2).map((parcelaNumero) => {
                                       const dataLancamentoParcela = adicionarMesesMantendoDia(
-                                        new Date(dataLancamento),
+                                        fromZonedTime(dataLancamento, FUSO_PARCELAMENTO),
                                         parcelaNumero - 1,
                                       );
 
                                       const lancamento = dataLancamentoParcela.toLocaleDateString('pt-BR', {
+                                        timeZone: FUSO_PARCELAMENTO,
                                         day: '2-digit',
                                         month: '2-digit',
                                         year: 'numeric'
@@ -744,7 +745,8 @@ export function ModalNewTransaction({ categorias, contas, tipoTransacao, openMod
                                       );
 
                                       const dataFormatada = vencimentoParcela
-                                        ? new Date(`${vencimentoParcela}T12:00:00`).toLocaleDateString('pt-BR', {
+                                        ? new Date(`${vencimentoParcela}T12:00:00.000Z`).toLocaleDateString('pt-BR', {
+                                            timeZone: FUSO_PARCELAMENTO,
                                             day: '2-digit',
                                             month: '2-digit',
                                             year: 'numeric'
