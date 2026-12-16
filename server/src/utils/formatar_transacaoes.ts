@@ -1,5 +1,6 @@
 import { Conta, TipoTransacao } from "@prisma/client";
 import {
+  differenceInCalendarMonths,
   differenceInDays,
   differenceInMonths,
   differenceInWeeks,
@@ -76,25 +77,24 @@ export async function getTransacoesPeriodo(
         return Math.floor(dias / 14) + 1;
 
       case "MENSAL":
-        diferenca = differenceInMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
         return diferenca + 1;
 
       case "BIMESTRAL":
-        diferenca = differenceInMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
         return Math.floor(diferenca / 2) + 1;
 
       case "TRIMESTRAL":
-        diferenca = differenceInMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
         return Math.floor(diferenca / 3) + 1;
 
       case "SEMESTRAL":
-        diferenca = differenceInMonths(dataExecucao, dataPrimeiraParcela);
+        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
         return Math.floor(diferenca / 6) + 1;
 
       case "ANUAL":
-        const anoExecucao = dataExecucao.getFullYear();
-        const anoPrimeira = dataPrimeiraParcela.getFullYear();
-        return anoExecucao - anoPrimeira + 1;
+        diferenca = differenceInCalendarMonths(dataExecucao, dataPrimeiraParcela);
+        return Math.floor(diferenca / 12) + 1;
 
       default:
         return 1;
