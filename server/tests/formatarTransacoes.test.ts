@@ -3,6 +3,7 @@ import test from "node:test";
 import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import { getTransacoesPeriodo, ITransacaoFormatada } from "../src/utils/formatar_transacaoes";
+import { resumirObrigacoes, type ObrigacaoEntrada } from "../src/utils/obrigacoes";
 import {
   agruparPorCategoria,
   agruparTransacoesPorDia,
@@ -881,17 +882,19 @@ test("concilia transação inicial, recorrência paga, próxima ocorrência e pr
   assert.equal(totais.balanco, -150);
   assert.equal(totais.projecao, -250);
 
+  const entradasObrigacoes: ObrigacaoEntrada[] = ocorrencias.map((item) => ({
+    id: item.id,
+    tipo: item.tipo,
+    valor: item.valor,
+    pago: item.pago,
+    ativa: item.ativa,
+    dataLancamento: item.dataLancamento,
+    pagarAte: item.pagarAte,
+    origem: item.origem,
+  }));
+
   const obrigacoes = resumirObrigacoes(
-    ocorrencias.map((item) => ({
-      id: item.id,
-      tipo: item.tipo,
-      valor: item.valor,
-      pago: item.pago,
-      ativa: item.ativa,
-      dataLancamento: item.dataLancamento,
-      pagarAte: item.pagarAte,
-      origem: item.origem,
-    })),
+    entradasObrigacoes,
     referencia,
     "UTC",
   );
