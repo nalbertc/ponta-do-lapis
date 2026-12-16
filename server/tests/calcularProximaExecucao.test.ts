@@ -151,6 +151,24 @@ test("permite a próxima execução exatamente na data limite", async () => {
   assert.deepEqual(parts(result), [2025, 3, 24]);
 });
 
+test("cria a primeira recorrência mensal no calendário de São Paulo perto da meia-noite", async () => {
+  const inicio = dataSaoPaulo("2025-01-31T23:30:00");
+  const limiteCivil = new Date("2025-02-28T00:00:00.000Z");
+
+  const resultado = await calcularProximaExecucao(
+    Repeticao.MENSAL,
+    inicio,
+    limiteCivil,
+  );
+
+  assert.ok(resultado);
+  assert.equal(
+    resultado.toISOString(),
+    dataSaoPaulo("2025-02-28T23:30:00").toISOString(),
+  );
+  assert.deepEqual(parts(resultado), [2025, 2, 28]);
+});
+
 test("não agenda execução posterior à data limite", async () => {
   const base = data(2025, 3, 10);
   const limite = data(2025, 3, 23);
