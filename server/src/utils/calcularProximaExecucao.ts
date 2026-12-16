@@ -8,7 +8,11 @@ import {
   addYears,
   isBefore,
 } from "date-fns";
-import { calcularDataParcelaNoFuso, FUSO_PARCELAMENTO } from "./datasParcelamento";
+import {
+  calcularDataParcelaNoFuso,
+  fimDoDiaNoFuso,
+  FUSO_PARCELAMENTO,
+} from "./datasParcelamento";
 import { toZonedTime } from "date-fns-tz";
 
 export async function calcularProximaExecucao(
@@ -47,9 +51,14 @@ export async function calcularProximaExecucao(
       throw new Error("Frequência não suportada.");
   }
 
-  // Verifica se a próxima execução está antes da data limite
-  if (repetirAte && isBefore(repetirAte, proximaExecucao)) {
-    proximaExecucao = null; // Não agendar se passou da data limite
+  // repetirAte representa uma data civil inclusiva; compara até o
+  // último instante desse dia no calendário de São Paulo.
+  const limiteInclusivo = repetirAte
+    ? fimDoDiaNoFuso(repetirAte)
+    : null;
+
+  if (limiteInclusivo && isBefore(limiteInclusivo, proximaExecucao)) {
+    proximaExecucao = null;
   }
 
   return proximaExecucao;
