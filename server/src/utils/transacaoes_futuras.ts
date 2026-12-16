@@ -298,7 +298,8 @@ export async function getTransacoesFuturasPeriodo(
     // Recorrências comuns preservam o avanço iterativo atual.
     let dataExecucao = calcularProximaExecucaoAgendamento(
       ag.frequencia,
-      new Date(ag.proximaExecucao)
+      new Date(ag.proximaExecucao),
+      ag.Transacao.dataLancamento
     );
 
     const repetirAte = new Date(ag.repetirAte!);
@@ -346,7 +347,8 @@ export async function getTransacoesFuturasPeriodo(
 
       dataExecucao = calcularProximaExecucaoAgendamento(
         ag.frequencia,
-        new Date(dataExecucao)
+        new Date(dataExecucao),
+        ag.Transacao.dataLancamento
       );
     }
   }
