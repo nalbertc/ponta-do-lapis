@@ -104,11 +104,14 @@ export default {
         transacoesFormatadas,
         usuario.id,
         timeZone,
+        referencia,
       );
 
       const dadosCategorias = agruparPorCategoria(
         transacoesFormatadas,
         categorias,
+        referencia,
+        timeZone,
       );
 
       const patrimonio = calcularBalanco(contas);
