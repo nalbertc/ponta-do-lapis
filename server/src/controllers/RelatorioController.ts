@@ -65,6 +65,8 @@ export default {
         usuario.id,
         inicioJanela,
         fimPeriodo,
+        undefined,
+        timeZone,
       );
 
       const filtrarIntervalo = (inicio: Date, fim: Date) =>
@@ -242,6 +244,8 @@ export default {
         usuario.id,
         inicioJanela,
         fimPeriodo,
+        undefined,
+        timeZone,
       );
 
       const payload = criarPayloadRelatorioAnalitico({
