@@ -665,9 +665,9 @@ test("formata projeção parcelada com valor residual e número persistido", asy
       contaId: "conta-1",
       Categoria: { id: "categoria-1", nome: "Compras" },
       Conta: {
-        ehCartao: false,
-        diaFechaFatura: null,
-        diaPagamentoCartao: null,
+        ehCartao: true,
+        diaFechaFatura: 10,
+        diaPagamentoCartao: 20,
       },
     },
   };
@@ -688,6 +688,7 @@ test("formata projeção parcelada com valor residual e número persistido", asy
     dataInicio,
     dataFim,
     db,
+    "America/Los_Angeles",
   );
 
   assert.equal(resultado.length, 1);
@@ -699,6 +700,10 @@ test("formata projeção parcelada com valor residual e número persistido", asy
     new Date(2025, 2, 31, 12, 0, 0).toISOString(),
   );
   assert.equal(resultado[0].origem, "projecao");
+  assert.equal(
+    resultado[0].pagarAte?.toISOString(),
+    "2025-04-20T19:00:00.000Z",
+  );
 });
 
 
