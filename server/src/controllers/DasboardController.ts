@@ -62,6 +62,8 @@ export default {
         usuario.id,
         dataInicio,
         dataFim,
+        undefined,
+        timeZone,
       );
 
       const contas = await prisma.conta.findMany({
@@ -373,6 +375,8 @@ export const processTransactions = async (
     usuarioID,
     getStartOfLastSixMonths(timeZone, referencia),
     fimHistorico,
+    undefined,
+    timeZone,
   );
 
   const sortedTransactions = transacoes?.sort(
@@ -595,6 +599,8 @@ export async function calcularISF(
     usuarioId,
     inicioMes,
     inicioProximoMes,
+    undefined,
+    timeZone,
   );
 
   const balanco = calcularValorTransacoes(transacoes, referencia, timeZone);
