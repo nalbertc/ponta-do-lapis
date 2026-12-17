@@ -913,3 +913,129 @@ test("concilia transação inicial, recorrência paga, próxima ocorrência e pr
     [{ id: "agendamento-atual", origem: "agendamento" }],
   );
 });
+
+
+test("respeita o intervalo semiaberto [início, fim) em transações e agendamentos", async () => {
+  const dataInicio = new Date("2025-06-01T00:00:00.000Z");
+  const dataFim = new Date("2025-07-01T00:00:00.000Z");
+
+  const transacoes = [
+    {
+      id: "transacao-no-inicio",
+      descricao: "Incluída no início",
+      tipo: "despesa",
+      valor: new Prisma.Decimal("10.00"),
+      pago: true,
+      dataLancamento: dataInicio,
+      pagarAte: null,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      contaDestinoId: null,
+      Categoria: { id: "categoria-1", nome: "Teste" },
+      Agendamentos: [],
+    },
+    {
+      id: "transacao-no-fim",
+      descricao: "Excluída no fim",
+      tipo: "despesa",
+      valor: new Prisma.Decimal("20.00"),
+      pago: true,
+      dataLancamento: dataFim,
+      pagarAte: null,
+      usuarioId: "usuario-1",
+      contaId: "conta-1",
+      contaDestinoId: null,
+      Categoria: { id: "categoria-1", nome: "Teste" },
+      Agendamentos: [],
+    },
+  ];
+
+  const agendamentos = [
+    {
+      id: "agendamento-no-inicio",
+      frequencia: "MENSAL",
+      proximaExecucao: dataInicio,
+      valor: new Prisma.Decimal("30.00"),
+      repetirAte: null,
+      pago: false,
+      pagarAte: null,
+      Transacao: {
+        id: "transacao-agendada",
+        descricao: "Agendamento incluído",
+        tipo: "despesa",
+        valor: new Prisma.Decimal("30.00"),
+        dataLancamento: new Date("2025-05-01T00:00:00.000Z"),
+        usuarioId: "usuario-1",
+        contaId: "conta-1",
+        Categoria: { id: "categoria-1", nome: "Teste" },
+      },
+    },
+    {
+      id: "agendamento-no-fim",
+      frequencia: "MENSAL",
+      proximaExecucao: dataFim,
+      valor: new Prisma.Decimal("40.00"),
+      repetirAte: null,
+      pago: false,
+      pagarAte: null,
+      Transacao: {
+        id: "transacao-agendada-fim",
+        descricao: "Agendamento excluído",
+        tipo: "despesa",
+        valor: new Prisma.Decimal("40.00"),
+        dataLancamento: new Date("2025-05-01T00:00:00.000Z"),
+        usuarioId: "usuario-1",
+        contaId: "conta-1",
+        Categoria: { id: "categoria-1", nome: "Teste" },
+      },
+    },
+  ];
+
+  const consultasTransacoes: any[] = [];
+  const consultasAgendamentos: any[] = [];
+  const dentroDoIntervalo = (data: Date) =>
+    data.getTime() >= dataInicio.getTime() && data.getTime() < dataFim.getTime();
+
+  const db = {
+    transacao: {
+      findMany: async (args: any) => {
+        consultasTransacoes.push(args);
+        return transacoes.filter((item) =>
+          dentroDoIntervalo(item.dataLancamento),
+        );
+      },
+    },
+    agendamento: {
+      findMany: async (args: any) => {
+        consultasAgendamentos.push(args);
+        if (consultasAgendamentos.length === 1) {
+          return agendamentos.filter((item) =>
+            dentroDoIntervalo(item.proximaExecucao),
+          );
+        }
+        return [];
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const resultado = await getTransacoesPeriodo(
+    "usuario-1",
+    dataInicio,
+    dataFim,
+    db,
+    "UTC",
+  );
+
+  assert.deepEqual(consultasTransacoes[0].where.dataLancamento, {
+    gte: dataInicio,
+    lt: dataFim,
+  });
+  assert.deepEqual(consultasAgendamentos[0].where.proximaExecucao, {
+    gte: dataInicio,
+    lt: dataFim,
+  });
+  assert.deepEqual(
+    resultado.map(({ id }) => id),
+    ["transacao-no-inicio", "agendamento-no-inicio"],
+  );
+});
