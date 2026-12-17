@@ -1,4 +1,4 @@
-import { Conta, TipoTransacao } from "@prisma/client";
+import { TipoTransacao } from "@prisma/client";
 import {
   differenceInCalendarMonths,
   differenceInDays,
@@ -11,6 +11,7 @@ import { calcularProximaExecucaoAgendamento } from "./calcularProximaExecucao";
 import { calcularParcelaSeguinte } from "./calcularParcelaSeguinte";
 import { FUSO_PARCELAMENTO } from "./datasParcelamento";
 import { toZonedTime } from "date-fns-tz";
+import { calcularDataPagamentoSimples } from "./transacaoes_futuras";
 
 export interface ITransacaoFormatada {
   id: string;
@@ -37,6 +38,7 @@ export async function getTransacoesPeriodo(
   dataInicio?: Date,
   dataFim?: Date,
   db: typeof prisma = prisma,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): Promise<ITransacaoFormatada[]> {
   const now = new Date();
 
@@ -272,6 +274,7 @@ export async function getTransacoesPeriodo(
           const pagarAte = calcularDataPagamentoSimples(
             new Date(parcelaSeguinte.dataExecucao),
             ag.Transacao.Conta,
+            timeZone,
           );
 
           resultado.push({
@@ -333,6 +336,7 @@ export async function getTransacoesPeriodo(
         const pagarAte = calcularDataPagamentoSimples(
           new Date(dataExecucao),
           ag.Transacao.Conta,
+          timeZone,
         );
 
         resultado.push({
@@ -363,87 +367,4 @@ export async function getTransacoesPeriodo(
   }
 
   return resultado;
-}
-function calcularDataPagamentoSimples(
-  dataLancamento: Date,
-  conta: Conta,
-): Date | null {
-  if (!conta?.ehCartao || !conta.diaFechaFatura || !conta.diaPagamentoCartao) {
-    return null;
-  }
-
-  const dataCompra = new Date(dataLancamento);
-  dataCompra.setHours(12, 0, 0, 0);
-
-  const diaCompra = dataCompra.getDate();
-  const diaFechamento = conta.diaFechaFatura;
-  const diaPagamento = conta.diaPagamentoCartao;
-
-  // ----------------------------------------------------
-  // 🔹 FUNÇÃO AUXILIAR: Criar data segura para qualquer dia
-  // ----------------------------------------------------
-  const criarDataSegura = (
-    ano: number,
-    mes: number,
-    diaDesejado: number,
-  ): Date => {
-    // Primeiro, criar data para o primeiro dia do mês
-    const data = new Date(ano, mes, 1, 12, 0, 0, 0);
-
-    // Verificar quantos dias tem o mês
-    const ultimoDiaMes = new Date(ano, mes + 1, 0).getDate();
-
-    // Se o dia desejado for maior que o último dia do mês, usar o último dia
-    const diaAjustado = Math.min(diaDesejado, ultimoDiaMes);
-
-    data.setDate(diaAjustado);
-    return data;
-  };
-
-  // ----------------------------------------------------
-  // 🔹 1. Determinar data de fechamento
-  // ----------------------------------------------------
-  let mesFechamento = dataCompra.getMonth();
-  let anoFechamento = dataCompra.getFullYear();
-
-  if (diaCompra <= diaFechamento) {
-    // Compra antes ou no dia do fechamento → fecha no mesmo mês
-    // Usar função segura para evitar problemas com fevereiro
-  } else {
-    // Compra depois do fechamento → fecha no próximo mês
-    mesFechamento += 1;
-    if (mesFechamento > 11) {
-      mesFechamento = 0;
-      anoFechamento += 1;
-    }
-  }
-
-  const dataFechamento = criarDataSegura(
-    anoFechamento,
-    mesFechamento,
-    diaFechamento,
-  );
-
-  // ----------------------------------------------------
-  // 🔹 2. Determinar data de pagamento
-  // ----------------------------------------------------
-  let mesPagamento = mesFechamento;
-  let anoPagamento = anoFechamento;
-
-  if (diaPagamento <= diaFechamento) {
-    // Pagamento no mês seguinte ao fechamento
-    mesPagamento += 1;
-    if (mesPagamento > 11) {
-      mesPagamento = 0;
-      anoPagamento += 1;
-    }
-  }
-
-  const dataPagamento = criarDataSegura(
-    anoPagamento,
-    mesPagamento,
-    diaPagamento,
-  );
-
-  return dataPagamento;
 }
