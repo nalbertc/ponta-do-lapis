@@ -55,9 +55,10 @@ def gerar_previsoes_baseline(
         if not np.array_equal(meses, np.arange(meses[0], meses[0] + len(meses))):
             raise ValueError(f"Histórico mensal não contínuo para a persona {persona}.")
 
-        for origem_idx in range(treino_inicial, len(grupo) - horizonte_maximo + 1):
-            origem_mes = int(meses[origem_idx - 1])
-            for horizonte in range(1, horizonte_maximo + 1):
+        for horizonte in range(1, horizonte_maximo + 1):
+            # Cada horizonte aproveita todas as origens para as quais há alvo observado.
+            for origem_idx in range(treino_inicial, len(grupo) - horizonte + 1):
+                origem_mes = int(meses[origem_idx - 1])
                 alvo_idx = origem_idx + horizonte - 1
                 sazonal_idx = alvo_idx - 12
                 for variavel in VARIAVEIS:
